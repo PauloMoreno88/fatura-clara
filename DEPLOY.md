@@ -57,21 +57,16 @@ npm run verificar        # typecheck + lint + testes + build
 👤 Preencha o e-mail de contato da LGPD em `src/constants.ts` (`EMAIL_CONTATO`). Enquanto
 estiver vazio, a página de privacidade não mostra nenhum canal de contato, e a lei pede um.
 
-## 3. 👤 GitHub
+## 3. GitHub ✅
 
-O repositório ainda não é git. Crie um repositório **privado** no GitHub e, na pasta do projeto:
+Feito: repositório **privado** em https://github.com/PauloMoreno88/fatura-clara, branch `main`.
+Antes do primeiro commit foi conferido que `.dev.vars`, `.env.local`, `faturasPadrao/` (faturas
+reais), `.wrangler/` e `.claude/settings.local.json` ficam de fora, e uma varredura no conteúdo
+dos arquivos não achou nenhum segredo (só a chave de **teste** pública do Turnstile, que está
+documentada no `SECURITY.md`).
 
-```bash
-git init -b main
-git add .
-git status                      # CONFIRA: .dev.vars, .env.local e faturasPadrao/ NÃO podem aparecer
-git commit -m "Fatura Clara: primeira versão"
-git remote add origin git@github.com:SEU-USUARIO/fatura-clara.git
-git push -u origin main
-```
-
-> `faturasPadrao/` contém faturas reais (dados pessoais) e já está no `.gitignore`. Se aparecer
-> no `git status`, **pare** e não faça o commit.
+Para as próximas mudanças: `git add -A`, **`git status`** (confira que nada sensível apareceu),
+`git commit` e `git push`. Com o Pages ligado ao repositório, o push publica sozinho.
 
 ## 4. 👤 Cloudflare
 
