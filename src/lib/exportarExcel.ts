@@ -48,10 +48,10 @@ export function montarLinhasDaPlanilha(relatorio: Relatorio): LinhaPlanilha[] {
   }));
 }
 
-/** Nome do arquivo, ex.: "fatura-clara-2026-07.xlsx". */
+/** Nome do arquivo, ex.: "spybank-2026-07.xlsx". */
 export function nomeDoArquivoExcel(relatorio: Relatorio): string {
   const sufixo = relatorio.competencia ?? 'relatorio';
-  return `fatura-clara-${sufixo}.xlsx`;
+  return `spybank-${sufixo}.xlsx`;
 }
 
 /**

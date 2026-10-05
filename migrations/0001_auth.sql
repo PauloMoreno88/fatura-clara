@@ -1,6 +1,6 @@
 -- Tabelas do Better Auth (login com Google). Aplicar com:
---   npx wrangler d1 migrations apply fatura-clara --local     (desenvolvimento)
---   npx wrangler d1 migrations apply fatura-clara --remote    (produção)
+--   npx wrangler d1 migrations apply spybank --local     (desenvolvimento)
+--   npx wrangler d1 migrations apply spybank --remote    (produção)
 
 CREATE TABLE IF NOT EXISTS "user" (
   "id" TEXT NOT NULL PRIMARY KEY,

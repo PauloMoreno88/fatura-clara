@@ -1,4 +1,4 @@
-# Fatura Clara
+# Spybank
 
 > Descubra para onde vai seu dinheiro em segundos, sem conectar seu banco e sem precisar de conta.
 

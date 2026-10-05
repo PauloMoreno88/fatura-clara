@@ -105,14 +105,14 @@ describe('nomeDoArquivoExcel', () => {
         ganhos: [],
         transacoes: [],
       }),
-      'fatura-clara-2026-07.xlsx'
+      'spybank-2026-07.xlsx'
     );
   });
 
   test('sem competência, cai num nome genérico', () => {
     assert.equal(
       nomeDoArquivoExcel({ totalGasto: 0, ganhos: [], transacoes: [] }),
-      'fatura-clara-relatorio.xlsx'
+      'spybank-relatorio.xlsx'
     );
   });
 });

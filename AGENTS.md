@@ -1,4 +1,4 @@
-# Fatura Clara — contexto do projeto
+# Spybank — contexto do projeto
 
 App web que analisa faturas de cartão de crédito em PDF e mostra para onde o dinheiro foi. O usuário sobe o PDF, o app lê, categoriza e exibe um relatório. Sem cadastro, sem login, sem guardar nada.
 

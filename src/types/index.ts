@@ -1,5 +1,5 @@
 /**
- * Modelos de dados do Fatura Clara.
+ * Modelos de dados do Spybank.
  *
  * IMPORTANTE: nada aqui é persistido. Estes tipos descrevem apenas o que vive
  * em memória durante a sessão do usuário e desaparece ao fechar a aba.

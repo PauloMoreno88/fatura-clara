@@ -71,7 +71,7 @@ export function PaginaComoFunciona() {
           Como funciona e o que fica guardado
         </Typography>
         <Typography sx={{ fontSize: { xs: 17, md: 19 }, color: 'text.secondary', lineHeight: 1.55, maxWidth: 660 }}>
-          O Fatura Clara transforma o arquivo da sua fatura em um relatório visual de gastos.
+          O Spybank transforma o arquivo da sua fatura em um relatório visual de gastos.
           Tudo acontece dentro do seu navegador: o arquivo não é enviado para nenhum servidor e
           você não precisa de conta. Só guardamos algo se você entrar e pedir para salvar um
           relatório.

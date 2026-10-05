@@ -69,7 +69,7 @@ export function TelaInicial({
             <Typography
               sx={{ fontSize: { xs: 17, md: 19 }, color: 'text.secondary', lineHeight: 1.5, mb: 4, maxWidth: 560 }}
             >
-              Em segundos, o Fatura Clara mostra para onde foi o seu dinheiro, por categoria.
+              Em segundos, o Spybank mostra para onde foi o seu dinheiro, por categoria.
               Sem conectar seu banco e sem precisar de conta.
             </Typography>
 

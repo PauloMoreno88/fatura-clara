@@ -12,6 +12,7 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 
 import { BotaoConta } from './BotaoConta';
+import { Marca } from './Marca';
 import { APP_NOME } from '../constants';
 import { filtrarArquivos } from '../lib/arquivo';
 import { visualmenteOculto } from '../theme/a11y';
@@ -65,7 +66,7 @@ export function LayoutSistema({
       }}
       sx={{ display: 'flex', alignItems: 'center', borderRadius: 1 }}
     >
-      <Box component="img" src="/logo.png" alt="" width={170} height={34} sx={{ display: 'block', height: 32, width: 'auto' }} />
+      <Marca altura={30} />
     </Link>
   );
 

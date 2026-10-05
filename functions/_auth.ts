@@ -15,7 +15,7 @@ export interface EnvAuth {
   /** Binding do D1 (ver `wrangler.toml`). */
   DB?: BancoD1;
   BETTER_AUTH_SECRET?: string;
-  /** URL pública do site, sem barra final (ex.: https://faturaclara.pages.dev). */
+  /** URL pública do site, sem barra final (ex.: https://spybank.pages.dev). */
   BETTER_AUTH_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

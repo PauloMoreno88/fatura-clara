@@ -1,4 +1,4 @@
-# Segurança — Fatura Clara
+# Segurança — Spybank
 
 Segurança aqui é requisito de primeira classe (seção 11 da especificação). A maior
 ameaça não é roubo de dado — é **custo**: cada análise vira uma chamada paga ao Gemini,
@@ -91,7 +91,7 @@ No Google AI Studio / Google Cloud, na conta que emitiu a `GEMINI_API_KEY`:
 ### 4. Variáveis de ambiente de produção
 
 Servidor (Cloudflare Pages → Settings → Variables and Secrets): `GEMINI_API_KEY`,
-`TURNSTILE_SECRET_KEY`, `ALLOWED_ORIGIN` (a origem final, ex.: `https://faturaclara.pages.dev`),
+`TURNSTILE_SECRET_KEY`, `ALLOWED_ORIGIN` (a origem final, ex.: `https://spybank.pages.dev`),
 `MAX_TRANSACOES`, `MAX_CHARS_ENTRADA`, opcionalmente `GEMINI_MODEL`, e as do login:
 `BETTER_AUTH_SECRET` (**um segredo novo para produção, nunca o do `.dev.vars`**),
 `BETTER_AUTH_URL` (a mesma origem de `ALLOWED_ORIGIN`), `GOOGLE_CLIENT_ID` e

@@ -1,7 +1,7 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * Tema do Fatura Clara.
+ * Tema do Spybank.
  *
  * Ideia visual: a fatura passada a limpo com marca-texto. O papel é frio e
  * quase branco, a tinta é um verde bem escuro, e o amarelo do marca-texto é o
@@ -15,7 +15,7 @@ import { createTheme } from '@mui/material/styles';
  * terceiro — um site que promete "o arquivo não sai do seu navegador" não
  * deveria avisar o Google Fonts de que você chegou.
  *
- * As cores da marca vêm do logo (`public/logo.png`): verde-azulado e grafite. Para ajustar,
+ * As cores da marca vêm do ícone (`public/icone.png`): verde-azulado e grafite. Para ajustar,
  * troque só os valores de `cores`.
  */
 export const cores = {

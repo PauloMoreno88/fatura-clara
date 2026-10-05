@@ -84,7 +84,7 @@ export const onRequestGet = async ({
     status: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Content-Disposition': 'attachment; filename="meus-dados-fatura-clara.json"',
+      'Content-Disposition': 'attachment; filename="meus-dados-spybank.json"',
       'Cache-Control': 'no-store',
     },
   });

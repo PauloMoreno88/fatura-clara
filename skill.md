@@ -1,5 +1,5 @@
-# Fatura Clara — Especificação Completa do Projeto
-> Nome de trabalho: "Fatura Clara" (troque se decidir outro).
+# Spybank — Especificação Completa do Projeto
+> Nome de trabalho: "Spybank" (troque se decidir outro).
 > Este documento é a fonte única de verdade. Leia-o por INTEIRO antes de escrever qualquer linha de código.
 
 ---

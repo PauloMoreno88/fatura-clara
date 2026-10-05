@@ -3,7 +3,7 @@
  * O nome fica centralizado aqui para trocar sem caçar string pelo código.
  */
 
-export const APP_NOME = 'Fatura Clara';
+export const APP_NOME = 'Spybank';
 
 /**
  * E-mail de contato para assuntos de dados pessoais (LGPD). PREENCHA antes de

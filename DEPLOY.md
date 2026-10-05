@@ -1,4 +1,4 @@
-# Publicar o Fatura Clara
+# Publicar o Spybank
 
 Roteiro na ordem em que as coisas dependem umas das outras. **👤** = precisa da sua conta ou
 decisão. **✅** = já verificado no código. Custo: R$ 0 no plano gratuito do Cloudflare (o domínio
@@ -10,14 +10,14 @@ A postura de segurança e os tetos de gasto estão em [`SECURITY.md`](./SECURITY
 ## Visão geral
 
 ```
-1. Decidir o endereço        →  a URL final é necessária para Google, Turnstile e variáveis
+1. Endereço                 →  pages.dev por enquanto (decidido)
 2. Pré-voo local             →  npm run verificar
 3. GitHub                    →  repositório privado
 4. Cloudflare                →  login, banco D1, projeto Pages  (aqui você descobre a URL)
 5. Segredos e variáveis      →  com a URL final já conhecida
 6. Google e Turnstile        →  credenciais de produção
 7. Publicar e testar         →  teste de fumaça
-8. Domínio próprio e WAF     →  recomendado antes de divulgar
+8. Domínio próprio e WAF     →  quando você quiser (não é urgente)
 9. Depois do lançamento      →  Google "Em produção", backup, analytics
 ```
 
@@ -33,20 +33,23 @@ A postura de segurança e os tetos de gasto estão em [`SECURITY.md`](./SECURITY
   `0001` a `0003` em `migrations/`; `.node-version` (Node 22) para o build do Pages.
 - Logo, ícones e imagem de compartilhamento (`public/og.png`).
 
-## 1. 👤 Decidir o endereço
+## 1. Endereço ✅ (decidido: `pages.dev` por enquanto)
 
-O nome do projeto no Pages define a URL: `https://NOME.pages.dev` (se o nome já existir, a
-Cloudflare acrescenta um sufixo; por isso a URL real só é confirmada no passo 4).
+Decisão de 05/10/2026: publicar em **`https://spybank.pages.dev`** e pensar no domínio e no nome
+definitivo depois. **Spybank é um nome provisório.** Se o nome `spybank` já existir no Pages, a
+Cloudflare acrescenta um sufixo; a URL real só é confirmada no passo 4.
 
-| Opção | Quando serve | Limitações |
-| --- | --- | --- |
-| **A. Só `.pages.dev`**, domínio depois | Testar com poucas pessoas | **Sem rate limit do WAF** (ele só existe em domínio seu na Cloudflare); sem logo na tela de login do Google |
-| **B. Domínio próprio antes** (recomendado se vai divulgar) | Lançamento de verdade | Custo do domínio (cerca de R$ 40/ano em `.com.br`, ou US$ 10/ano em `.com` pelo Cloudflare Registrar) |
+O que isso significa:
 
-Nas duas opções as proteções contra custo existem (Turnstile, tetos de entrada, limite de gasto
-no Gemini). O rate limit por IP é a camada extra que só a opção B permite.
+- **Pode usar o `pages.dev` por tempo indeterminado.** É gratuito e não expira.
+- **Sem o rate limit do WAF**, que só existe em domínio seu na Cloudflare. As outras proteções
+  contra custo continuam valendo (Turnstile, tetos de entrada, limite de gasto no Gemini).
+- **Sem logo na tela de login do Google** (exige domínio verificado).
+- **O nome do projeto no Pages não pode ser trocado depois.** Se você mudar o nome do app, o
+  endereço `spybank.pages.dev` continua existindo, e um domínio próprio é _acrescentado_ ao mesmo
+  projeto. Nada se perde (ver a seção "Trocar de nome ou de domínio depois").
 
-Daqui em diante, **`URL`** é o endereço final, sem barra no fim.
+Daqui em diante, **`URL`** é o endereço final, sem barra no fim (hoje, `https://spybank.pages.dev`).
 
 ## 2. Pré-voo local
 
@@ -75,14 +78,14 @@ Para as próximas mudanças: `git add -A`, **`git status`** (confira que nada se
 **4.2 Banco D1:**
 
 ```bash
-npx wrangler d1 create fatura-clara
+npx wrangler d1 create spybank
 ```
 
 Copie o `database_id` impresso para `wrangler.toml` (bloco `[[d1_databases]]`, no lugar do id
 zerado) e faça commit. Depois crie as tabelas no banco de produção:
 
 ```bash
-npx wrangler d1 migrations apply fatura-clara --remote
+npx wrangler d1 migrations apply spybank --remote
 ```
 
 **4.3 Projeto Pages:** painel → Workers & Pages → Create → Pages → **Connect to Git** →
@@ -95,17 +98,17 @@ escolha o repositório. Configuração do build:
 O Node 22 vem do arquivo `.node-version`. O primeiro build vai terminar, mas o login só
 funciona depois dos passos 5 e 6.
 
-**4.4 Anote a URL** que o Pages mostrou (`https://NOME.pages.dev`) ou a do domínio próprio (passo 8).
+**4.4 Anote a URL** que o Pages mostrou (`https://spybank.pages.dev`) ou a do domínio próprio (passo 8).
 
 ## 5. 👤 Segredos e variáveis
 
 **Segredos** (nunca vão para o Git). Cada comando pede o valor no terminal:
 
 ```bash
-npx wrangler pages secret put GEMINI_API_KEY      --project-name NOME
-npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name NOME
-npx wrangler pages secret put BETTER_AUTH_SECRET  --project-name NOME
-npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name NOME
+npx wrangler pages secret put GEMINI_API_KEY      --project-name spybank
+npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name spybank
+npx wrangler pages secret put BETTER_AUTH_SECRET  --project-name spybank
+npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name spybank
 ```
 
 > **`BETTER_AUTH_SECRET` precisa ser um valor novo, só de produção** (`openssl rand -base64 32`).
@@ -150,7 +153,7 @@ públicos). No painel do projeto Pages, em Settings → variáveis de **build**:
 
 **6.2 Turnstile (troque as chaves de teste pelas de produção)**
 
-Painel Cloudflare → Turnstile → criar widget **Managed**, com o **hostname** do site (`NOME.pages.dev`
+Painel Cloudflare → Turnstile → criar widget **Managed**, com o **hostname** do site (`spybank.pages.dev`
 ou o domínio). A _site key_ vai para `VITE_TURNSTILE_SITE_KEY` e a _secret key_ para o segredo
 `TURNSTILE_SECRET_KEY`. As chaves de teste (`1x00000000…`) aprovam qualquer coisa e **não protegem
 nada em produção**.
@@ -163,7 +166,7 @@ confirme a retenção zero (ver `SECURITY.md`, seção 3). É o disjuntor final 
 Com tudo acima configurado, um `git push` na branch `main` dispara o deploy. Sem Git:
 
 ```bash
-npm run build && npx wrangler pages deploy dist --project-name NOME
+npm run build && npx wrangler pages deploy dist --project-name spybank
 ```
 
 **Teste de fumaça** na URL de produção:
@@ -182,7 +185,7 @@ npm run build && npx wrangler pages deploy dist --project-name NOME
 - [ ] Compartilhar o link (WhatsApp ou um validador de pré-visualização) mostra a imagem.
 - [ ] A página de privacidade mostra o e-mail de contato.
 
-## 8. 👤 Domínio próprio e WAF (recomendado antes de divulgar)
+## 8. 👤 Domínio próprio e WAF (quando quiser; recomendado antes de divulgar para muita gente)
 
 1. Compre o domínio (o Cloudflare Registrar vende a preço de custo e já configura o DNS).
 2. Projeto Pages → **Custom domains** → adicione o domínio.
@@ -194,11 +197,28 @@ npm run build && npx wrangler pages deploy dist --project-name NOME
 5. Para colocar o **logo na tela do Google**, verifique o domínio no Google Search Console e envie a
    marca para verificação (`public/apple-touch-icon.png` serve como logo quadrado).
 
+## Trocar de nome ou de domínio depois (os dados não se perdem)
+
+Os dados das contas ficam no **banco D1**, que é um recurso separado do site. Trocar o nome do
+app, ligar um domínio próprio ou até apagar o projeto do Pages **não mexe no banco**.
+
+| O que você muda | O que acontece com os dados |
+| --- | --- |
+| **Nome do app** (texto, logo) | Nada. É só código. |
+| **Adicionar um domínio próprio** ao projeto | Nada. O `spybank.pages.dev` continua funcionando junto. |
+| **Passar a usar o domínio novo como principal** | Os dados continuam, mas cada pessoa precisa **entrar com o Google de novo**: o cookie de sessão é do endereço antigo. Ao entrar, o Google devolve a mesma identidade e ela cai na **mesma conta**, com o histórico intacto. |
+| **Apagar o projeto do Pages** | O banco D1 **não** é apagado (é separado). |
+| **Apagar o banco D1** ou trocar o `database_id` | **Aí sim os dados somem.** Não faça isso sem um backup. |
+
+Quando trocar o endereço principal, atualize juntos: `ALLOWED_ORIGIN` e `BETTER_AUTH_URL`
+(`wrangler.toml`), `VITE_SITE_URL` (variável de build), o **redirect do Google** e o **hostname do
+Turnstile**. Faça um backup antes (seção 9).
+
 ## 9. Depois do lançamento
 
 - **Google:** passe o app de "Em teste" para **Em produção**. Com os escopos básicos normalmente não
   há verificação demorada. Sem isso, só os e-mails de teste entram.
-- **Backup do banco:** `npx wrangler d1 export fatura-clara --remote --output backup.sql`. O D1 também
+- **Backup do banco:** `npx wrangler d1 export spybank --remote --output backup.sql`. O D1 também
   tem restauração a um ponto no tempo (Time Travel); confira o período do seu plano.
 - **Voltar uma versão ruim:** Pages → Deployments → escolha o deploy anterior → _Rollback_.
 - **Previews:** branches que não são a `main` geram endereços de teste onde o **login não funciona**

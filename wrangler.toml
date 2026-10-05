@@ -5,7 +5,7 @@
 # ficam aqui — são configurados no painel (Settings > Environment variables) ou,
 # em dev, no `.dev.vars` (gitignorado). Ver SECURITY.md.
 
-name = "fatura-clara"
+name = "spybank"
 compatibility_date = "2026-07-01"
 # O Better Auth usa módulos do Node (node:crypto etc.).
 compatibility_flags = ["nodejs_compat"]
@@ -13,16 +13,16 @@ pages_build_output_dir = "dist"
 
 # Banco D1 (usuários e sessões do login com Google; depois, faturas).
 # Em produção, troque o database_id pelo valor impresso por
-# `npx wrangler d1 create fatura-clara`. Localmente o id é ignorado.
+# `npx wrangler d1 create spybank`. Localmente o id é ignorado.
 [[d1_databases]]
 binding = "DB"
-database_name = "fatura-clara"
+database_name = "spybank"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 # Variáveis NÃO secretas de produção. Descomente e preencha com a URL final do site.
 # Os SEGREDOS (GEMINI_API_KEY, TURNSTILE_SECRET_KEY, BETTER_AUTH_SECRET, GOOGLE_CLIENT_SECRET)
-# nunca entram aqui: use `npx wrangler pages secret put NOME --project-name fatura-clara`.
+# nunca entram aqui: use `npx wrangler pages secret put NOME --project-name spybank`.
 # Ver DEPLOY.md.
 #
 # [vars]

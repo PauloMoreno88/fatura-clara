@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography';
 
 import { BotaoConta } from './BotaoConta';
 import { APP_NOME } from '../constants';
+import { Marca } from './Marca';
 import { visualmenteOculto } from '../theme/a11y';
 
 export function Layout({
@@ -76,15 +77,8 @@ export function Layout({
               }}
               sx={{ display: 'flex', alignItems: 'center', borderRadius: 1 }}
             >
-              {/* Logo definitivo (public/logo.png). O nome acessível vem do aria-label do link. */}
-              <Box
-                component="img"
-                src="/logo.png"
-                alt=""
-                width={170}
-                height={34}
-                sx={{ display: 'block', height: { xs: 30, sm: 34 }, width: 'auto' }}
-              />
+              {/* A marca (ícone + nome em texto). O nome acessível vem do aria-label do link. */}
+              <Marca altura={32} />
             </Link>
             <Box sx={{ flexGrow: 1 }} />
             <Link

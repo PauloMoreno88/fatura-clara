@@ -19,7 +19,7 @@ export async function baixarMeusDados(): Promise<void> {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'meus-dados-fatura-clara.json';
+  link.download = 'meus-dados-spybank.json';
   link.click();
   URL.revokeObjectURL(url);
 }

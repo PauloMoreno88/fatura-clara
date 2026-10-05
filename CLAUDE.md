@@ -1,4 +1,6 @@
-# Fatura Clara — contexto do projeto
+# Spybank — contexto do projeto
+
+> Nome provisório (antes: "Fatura Clara", que já é usado por outro serviço). Em 2026-10-05 o dono decidiu publicar no endereço `pages.dev` e pensar no nome definitivo e no domínio depois.
 
 App web que analisa faturas de cartão de crédito em PDF e mostra para onde o dinheiro foi. O usuário sobe o PDF, o app lê, categoriza e exibe um relatório. **Analisar não exige conta.** O login (Google) é opcional e só serve para quem quer guardar histórico, comparar meses e cadastrar despesas fixas.
 
@@ -80,7 +82,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `src/components/GraficoMeses.tsx` | Barras de gasto por mês em CSS (cabem em qualquer largura; não dependem de medir o contêiner) |
 | `src/pages/TelaProcessando.tsx`, `src/lib/progressoDeCarregamento.ts` | Carregamento: progresso animado e testável, que sempre chega a 100% antes de abrir o relatório |
 | `src/animacoes.css`, `src/lib/useNumeroAnimado.ts` | Animações (rosca, barras, grifo) e contagem de números; respeitam "reduzir movimento" |
-| `public/logo.png`, `favicon.png`, `apple-touch-icon.png` | Marca (gerados do `logo.jpeg` original, com fundo transparente) |
+| `src/components/Marca.tsx`, `public/icone.png`, `favicon.png`, `apple-touch-icon.png`, `og.png` | Marca provisória: ícone + nome em texto (`APP_NOME` em `constants.ts`). O nome **Spybank é provisório**; para trocar, mude `APP_NOME`, os textos legais/HTML estáticos e regenere `og.png` |
 
 ## Adicionando suporte a um novo banco
 
@@ -157,7 +159,7 @@ Definidas em `src/types/index.ts` como `const CATEGORIAS`. Qualquer categoria no
 npm run dev          # Vite na :5173 (o proxy repassa /api/* para a 8788)
 npm run build        # antes do wrangler
 npx wrangler pages dev dist --port 8788   # Worker na :8788 (precisa do build)
-npx wrangler d1 migrations apply fatura-clara --local   # cria/atualiza as tabelas locais
+npx wrangler d1 migrations apply spybank --local   # cria/atualiza as tabelas locais
 npm test             # testes unitários
 npm run typecheck    # tsc sem emitir
 npm run lint         # oxlint
