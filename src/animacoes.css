@@ -1,0 +1,54 @@
+/*
+ * Animações do Fatura Clara. Poucas e com propósito: mostrar o que mudou ou
+ * o que acabou de ficar pronto, nunca decorar. Quem pede "reduzir movimento"
+ * no sistema operacional não vê nenhuma (regra no fim do arquivo).
+ */
+
+/* Ângulo da rosca: registrado como número para o navegador conseguir animá-lo.
+   Sem suporte, a rosca simplesmente aparece pronta. */
+@property --fc-p {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes fc-varrer {
+  from { --fc-p: 0; }
+  to { --fc-p: 1; }
+}
+
+/* Barra que nasce da esquerda. */
+@keyframes fc-crescer {
+  from { transform: scaleX(0); }
+}
+
+/* Barra vertical que sobe do chão. */
+@keyframes fc-subir {
+  from { transform: scaleY(0); }
+}
+
+/* Grifo de marca-texto passando por baixo do texto. */
+@keyframes fc-grifar {
+  from { background-size: 0% 42%; }
+}
+
+/* Confirmação que surge (salvo, pronto). */
+@keyframes fc-surgir {
+  from { opacity: 0; transform: scale(0.85); }
+}
+
+/* Esqueleto "respirando" enquanto algo ainda é lido. */
+@keyframes fc-respirar {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+  }
+}

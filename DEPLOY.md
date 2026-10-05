@@ -1,0 +1,226 @@
+# Publicar o Fatura Clara
+
+Roteiro na ordem em que as coisas dependem umas das outras. **👤** = precisa da sua conta ou
+decisão. **✅** = já verificado no código. Custo: R$ 0 no plano gratuito do Cloudflare (o domínio
+próprio é opcional). Os nomes dos menus dos painéis mudam de vez em quando; se algum estiver
+diferente, procure pelo nome da opção.
+
+A postura de segurança e os tetos de gasto estão em [`SECURITY.md`](./SECURITY.md).
+
+## Visão geral
+
+```
+1. Decidir o endereço        →  a URL final é necessária para Google, Turnstile e variáveis
+2. Pré-voo local             →  npm run verificar
+3. GitHub                    →  repositório privado
+4. Cloudflare                →  login, banco D1, projeto Pages  (aqui você descobre a URL)
+5. Segredos e variáveis      →  com a URL final já conhecida
+6. Google e Turnstile        →  credenciais de produção
+7. Publicar e testar         →  teste de fumaça
+8. Domínio próprio e WAF     →  recomendado antes de divulgar
+9. Depois do lançamento      →  Google "Em produção", backup, analytics
+```
+
+## 0. O que já está verificado ✅
+
+- `npm run verificar` passa: typecheck, lint, todos os testes e o build.
+- **CSP conferida com o build de produção**, servido com os cabeçalhos reais de
+  `public/_headers`: as três páginas e o fluxo completo (enviar PDF → ler → relatório) rodam
+  sem violações.
+- **O build não vaza nada:** sem URL de desenvolvimento, sem mock do LLM, sem source maps, e
+  nenhum dos segredos locais aparece nos arquivos gerados.
+- `wrangler.toml` com o banco D1 (`DB`) e `nodejs_compat` (exigida pelo login); migrações
+  `0001` a `0003` em `migrations/`; `.node-version` (Node 22) para o build do Pages.
+- Logo, ícones e imagem de compartilhamento (`public/og.png`).
+
+## 1. 👤 Decidir o endereço
+
+O nome do projeto no Pages define a URL: `https://NOME.pages.dev` (se o nome já existir, a
+Cloudflare acrescenta um sufixo; por isso a URL real só é confirmada no passo 4).
+
+| Opção | Quando serve | Limitações |
+| --- | --- | --- |
+| **A. Só `.pages.dev`**, domínio depois | Testar com poucas pessoas | **Sem rate limit do WAF** (ele só existe em domínio seu na Cloudflare); sem logo na tela de login do Google |
+| **B. Domínio próprio antes** (recomendado se vai divulgar) | Lançamento de verdade | Custo do domínio (cerca de R$ 40/ano em `.com.br`, ou US$ 10/ano em `.com` pelo Cloudflare Registrar) |
+
+Nas duas opções as proteções contra custo existem (Turnstile, tetos de entrada, limite de gasto
+no Gemini). O rate limit por IP é a camada extra que só a opção B permite.
+
+Daqui em diante, **`URL`** é o endereço final, sem barra no fim.
+
+## 2. Pré-voo local
+
+```bash
+npm run verificar        # typecheck + lint + testes + build
+```
+
+👤 Preencha o e-mail de contato da LGPD em `src/constants.ts` (`EMAIL_CONTATO`). Enquanto
+estiver vazio, a página de privacidade não mostra nenhum canal de contato, e a lei pede um.
+
+## 3. 👤 GitHub
+
+O repositório ainda não é git. Crie um repositório **privado** no GitHub e, na pasta do projeto:
+
+```bash
+git init -b main
+git add .
+git status                      # CONFIRA: .dev.vars, .env.local e faturasPadrao/ NÃO podem aparecer
+git commit -m "Fatura Clara: primeira versão"
+git remote add origin git@github.com:SEU-USUARIO/fatura-clara.git
+git push -u origin main
+```
+
+> `faturasPadrao/` contém faturas reais (dados pessoais) e já está no `.gitignore`. Se aparecer
+> no `git status`, **pare** e não faça o commit.
+
+## 4. 👤 Cloudflare
+
+**4.1 Entrar:** `npx wrangler login` (abre o navegador).
+
+**4.2 Banco D1:**
+
+```bash
+npx wrangler d1 create fatura-clara
+```
+
+Copie o `database_id` impresso para `wrangler.toml` (bloco `[[d1_databases]]`, no lugar do id
+zerado) e faça commit. Depois crie as tabelas no banco de produção:
+
+```bash
+npx wrangler d1 migrations apply fatura-clara --remote
+```
+
+**4.3 Projeto Pages:** painel → Workers & Pages → Create → Pages → **Connect to Git** →
+escolha o repositório. Configuração do build:
+
+- **Framework preset:** None
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+
+O Node 22 vem do arquivo `.node-version`. O primeiro build vai terminar, mas o login só
+funciona depois dos passos 5 e 6.
+
+**4.4 Anote a URL** que o Pages mostrou (`https://NOME.pages.dev`) ou a do domínio próprio (passo 8).
+
+## 5. 👤 Segredos e variáveis
+
+**Segredos** (nunca vão para o Git). Cada comando pede o valor no terminal:
+
+```bash
+npx wrangler pages secret put GEMINI_API_KEY      --project-name NOME
+npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name NOME
+npx wrangler pages secret put BETTER_AUTH_SECRET  --project-name NOME
+npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name NOME
+```
+
+> **`BETTER_AUTH_SECRET` precisa ser um valor novo, só de produção** (`openssl rand -base64 32`).
+> Nunca reutilize o do `.dev.vars`: quem o conhecesse poderia forjar sessões.
+
+**Variáveis não secretas:** descomente o bloco `[vars]` em `wrangler.toml`, preencha com a `URL`
+e faça commit:
+
+| Variável | Valor |
+| --- | --- |
+| `ALLOWED_ORIGIN` | `URL` |
+| `BETTER_AUTH_URL` | `URL` (a mesma, exatamente: `https`, sem `www` a mais, sem barra no fim) |
+| `GOOGLE_CLIENT_ID` | do passo 6.1 |
+| `MAX_TRANSACOES` / `MAX_CHARS_ENTRADA` | `300` / `40000` |
+
+**Variáveis de build** (as que começam com `VITE_`; vão para o navegador, então só valores
+públicos). No painel do projeto Pages, em Settings → variáveis de **build**:
+
+| Variável | Valor |
+| --- | --- |
+| `VITE_TURNSTILE_SITE_KEY` | site key de produção (passo 6.2) |
+| `VITE_SITE_URL` | `URL` (usada na imagem de compartilhamento) |
+| `VITE_CF_ANALYTICS_TOKEN` | opcional (passo 9) |
+
+> Se o painel disser que as configurações são gerenciadas pelo `wrangler.toml`, é esperado: o que
+> está no arquivo (banco e `[vars]`) fica travado no painel, e os segredos continuam pela linha de
+> comando acima.
+
+## 6. 👤 Google e Turnstile
+
+**6.1 Login com Google (credencial de produção, separada da de desenvolvimento)**
+
+1. Google Cloud Console → APIs e serviços → Credenciais → Criar ID do cliente OAuth →
+   _Aplicativo da Web_.
+2. **URIs de redirecionamento autorizados:** `URL/api/auth/callback/google` (exatamente assim).
+3. Copie o **ID** para `GOOGLE_CLIENT_ID` (passo 5) e a **chave secreta** para o segredo
+   `GOOGLE_CLIENT_SECRET`.
+4. Tela de permissão OAuth: nome do app, e-mail de suporte, link da política de privacidade
+   (`URL/privacidade.html`). Escopos: só `email`, `profile` e `openid`.
+5. Deixe em **Em teste** por enquanto e cadastre os e-mails de quem vai testar. Passe para
+   **Em produção** só no passo 9.
+
+**6.2 Turnstile (troque as chaves de teste pelas de produção)**
+
+Painel Cloudflare → Turnstile → criar widget **Managed**, com o **hostname** do site (`NOME.pages.dev`
+ou o domínio). A _site key_ vai para `VITE_TURNSTILE_SITE_KEY` e a _secret key_ para o segredo
+`TURNSTILE_SECRET_KEY`. As chaves de teste (`1x00000000…`) aprovam qualquer coisa e **não protegem
+nada em produção**.
+
+**6.3 Gemini:** na conta da `GEMINI_API_KEY`, configure o **teto de gasto rígido** com alertas e
+confirme a retenção zero (ver `SECURITY.md`, seção 3). É o disjuntor final contra custo.
+
+## 7. Publicar e testar
+
+Com tudo acima configurado, um `git push` na branch `main` dispara o deploy. Sem Git:
+
+```bash
+npm run build && npx wrangler pages deploy dist --project-name NOME
+```
+
+**Teste de fumaça** na URL de produção:
+
+- [ ] A página inicial carrega, com logo, e `/privacidade.html` e `/como-funciona.html` abrem.
+- [ ] **Console do navegador sem violações de CSP** (se algo não carregar, ajuste `public/_headers`).
+- [ ] Enviar uma fatura real → relatório com os dados certos; exportar **PDF** e **Excel**.
+- [ ] Recategorizar, informar renda e adicionar gasto recalculam os números.
+- [ ] `POST /api/categorizar` **sem token** e de **origem estranha** → ambos `403`.
+- [ ] **Login:** "Entrar com Google" leva ao Google e volta logado, **no painel** (barra lateral). "Sair"
+      volta ao site. `GET /api/auth/get-session` sem cookie → `null`.
+- [ ] **Histórico:** salvar, listar, abrir e apagar um mês.
+- [ ] **Comparação** (com 2 meses salvos) e **Despesas fixas** (criar, encerrar, apagar); o relatório mostra
+      a despesa fixa com o selo "fixa" e o interruptor.
+- [ ] **LGPD:** "Baixar meus dados" baixa um JSON; "Excluir minha conta" apaga tudo e desloga.
+- [ ] Compartilhar o link (WhatsApp ou um validador de pré-visualização) mostra a imagem.
+- [ ] A página de privacidade mostra o e-mail de contato.
+
+## 8. 👤 Domínio próprio e WAF (recomendado antes de divulgar)
+
+1. Compre o domínio (o Cloudflare Registrar vende a preço de custo e já configura o DNS).
+2. Projeto Pages → **Custom domains** → adicione o domínio.
+3. **Troque a `URL` em todos os lugares:** `ALLOWED_ORIGIN` e `BETTER_AUTH_URL` (`wrangler.toml`),
+   `VITE_SITE_URL` (variável de build), o **redirect do Google** (passo 6.1), o **hostname do Turnstile**
+   (passo 6.2). Depois faça um novo deploy.
+4. **Rate limit (WAF):** Security → WAF → Rate limiting rules, com os valores do `SECURITY.md`
+   (`/api/categorizar` e `/api/auth/`). Só funciona porque o site agora está num domínio seu.
+5. Para colocar o **logo na tela do Google**, verifique o domínio no Google Search Console e envie a
+   marca para verificação (`public/apple-touch-icon.png` serve como logo quadrado).
+
+## 9. Depois do lançamento
+
+- **Google:** passe o app de "Em teste" para **Em produção**. Com os escopos básicos normalmente não
+  há verificação demorada. Sem isso, só os e-mails de teste entram.
+- **Backup do banco:** `npx wrangler d1 export fatura-clara --remote --output backup.sql`. O D1 também
+  tem restauração a um ponto no tempo (Time Travel); confira o período do seu plano.
+- **Voltar uma versão ruim:** Pages → Deployments → escolha o deploy anterior → _Rollback_.
+- **Previews:** branches que não são a `main` geram endereços de teste onde o **login não funciona**
+  (a URL é outra). É esperado; teste login só na produção.
+- **Analytics (opcional):** Cloudflare → Web Analytics → adicionar o site → token em
+  `VITE_CF_ANALYTICS_TOKEN` → novo deploy.
+- **Anúncios:** o espaço é só placeholder. Ao integrar uma rede, prefira opções sem cookie e libere o
+  domínio na CSP (`public/_headers`).
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+| --- | --- |
+| Google mostra `redirect_uri_mismatch` | A URI cadastrada não é idêntica a `URL/api/auth/callback/google` (`http` x `https`, barra, `www`). |
+| Volta do Google sem sessão | `BETTER_AUTH_URL` diferente da origem real do site. |
+| `/api/auth/*` responde `500 config-ausente` | Falta algum segredo, variável ou o binding do D1 (`DB`). |
+| `no such table: user` | As migrações não foram aplicadas no banco **remoto** (passo 4.2). |
+| `403` no `/api/categorizar` com token | Hostname ou chaves do Turnstile erradas, ou `ALLOWED_ORIGIN` diferente da origem. |
+| Build falha no Pages | Versão do Node: confira o `.node-version` (22). |
+| Algo não carrega e o console fala de CSP | Libere o domínio na diretiva certa em `public/_headers`. |

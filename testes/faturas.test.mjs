@@ -1,0 +1,94 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  faturaEntradaSchema,
+  mesValido,
+  paraCentavos,
+  totalEmCentavos,
+} from '../functions/_faturas.ts';
+
+const transacao = (extra = {}) => ({
+  descricao: 'IFOOD',
+  valor: 45.9,
+  categoria: 'Alimentação',
+  origem: 'fatura',
+  ...extra,
+});
+
+describe('faturaEntradaSchema', () => {
+  test('aceita uma fatura válida e preenche ganhos vazios', () => {
+    const r = faturaEntradaSchema.safeParse({
+      competencia: '2026-09',
+      transacoes: [transacao()],
+    });
+    assert.equal(r.success, true);
+    assert.deepEqual(r.data.ganhos, []);
+  });
+
+  test('rejeita competência fora do formato AAAA-MM', () => {
+    for (const competencia of ['2026-13', '2026-9', 'setembro', '', '2026-00']) {
+      const r = faturaEntradaSchema.safeParse({ competencia, transacoes: [transacao()] });
+      assert.equal(r.success, false, competencia);
+    }
+  });
+
+  test('rejeita categoria fora das 12 fixas', () => {
+    const r = faturaEntradaSchema.safeParse({
+      competencia: '2026-09',
+      transacoes: [transacao({ categoria: 'Inventada' })],
+    });
+    assert.equal(r.success, false);
+  });
+
+  test('rejeita valores não finitos e absurdos', () => {
+    for (const valor of [Number.NaN, Infinity, 1e12]) {
+      const r = faturaEntradaSchema.safeParse({
+        competencia: '2026-09',
+        transacoes: [transacao({ valor })],
+      });
+      assert.equal(r.success, false, String(valor));
+    }
+  });
+
+  test('rejeita lista vazia e lista acima do limite', () => {
+    assert.equal(
+      faturaEntradaSchema.safeParse({ competencia: '2026-09', transacoes: [] }).success,
+      false
+    );
+    const muitas = Array.from({ length: 1001 }, () => transacao());
+    assert.equal(
+      faturaEntradaSchema.safeParse({ competencia: '2026-09', transacoes: muitas }).success,
+      false
+    );
+  });
+
+  test('aceita estorno com valor negativo', () => {
+    const r = faturaEntradaSchema.safeParse({
+      competencia: '2026-09',
+      transacoes: [transacao({ valor: -20, origem: 'estorno' })],
+    });
+    assert.equal(r.success, true);
+  });
+});
+
+describe('centavos', () => {
+  test('converte sem erro de ponto flutuante', () => {
+    assert.equal(paraCentavos(0.1 + 0.2), 30);
+    assert.equal(paraCentavos(45.9), 4590);
+    assert.equal(paraCentavos(-12.34), -1234);
+  });
+
+  test('total soma em centavos, incluindo estornos', () => {
+    const total = totalEmCentavos([transacao({ valor: 10.1 }), transacao({ valor: 20.2 }), transacao({ valor: -5 })]);
+    assert.equal(total, 2530);
+  });
+});
+
+describe('mesValido', () => {
+  test('só aceita AAAA-MM', () => {
+    assert.equal(mesValido('2026-09'), true);
+    assert.equal(mesValido('2026-9'), false);
+    assert.equal(mesValido('../etc'), false);
+  });
+});

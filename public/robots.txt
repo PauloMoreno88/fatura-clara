@@ -1,0 +1,4 @@
+# O site é público e queremos que a página inicial e a de privacidade sejam
+# indexadas (SEO — seção 9.5). Não há área privada a proteger.
+User-agent: *
+Allow: /

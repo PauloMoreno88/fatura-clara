@@ -1,0 +1,50 @@
+/*
+ * Estilos de impressão do relatório (seção 12).
+ *
+ * O "PDF" do produto é a própria página impressa via window.print(). Estas
+ * regras preparam o relatório para o papel: mostram tudo que estaria fechado,
+ * preservam as cores de destaque e evitam cortes feios entre páginas.
+ *
+ * Cabeçalho, rodapé, barra de dev, botões e a barra fixa do celular já se
+ * escondem sozinhos via `@media print` no próprio componente.
+ */
+
+@media print {
+  /* Sem os fundos, o card de destaque e as barras do gráfico saem em branco. */
+  :root {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  /*
+   * Acordeões fechados escondem as transações (o MUI zera a altura do Collapse).
+   * Na impressão queremos o relatório inteiro, então forçamos tudo aberto.
+   */
+  .MuiCollapse-root {
+    height: auto !important;
+    min-height: 0 !important;
+    visibility: visible !important;
+    overflow: visible !important;
+  }
+
+  /* Não quebrar um card, um acordeão ou uma linha no meio entre páginas. */
+  .MuiPaper-root,
+  .MuiAccordion-root,
+  .MuiAccordionDetails-root > * {
+    break-inside: avoid;
+  }
+
+  /* O seletor de categoria vira só o rótulo — a setinha não faz sentido no papel. */
+  .MuiSelect-icon {
+    display: none !important;
+  }
+
+  /* Evita segundas páginas em branco por sombras/margens residuais. */
+  .MuiContainer-root {
+    padding-bottom: 0 !important;
+  }
+}

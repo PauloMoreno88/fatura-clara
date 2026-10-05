@@ -1,0 +1,117 @@
+import type { Categoria, Relatorio, Transacao } from '../types';
+
+/**
+ * Cálculos derivados do relatório para a tela (seção 9.3).
+ *
+ * São funções puras: recebem o relatório (e, opcionalmente, os ganhos
+ * informados) e devolvem números prontos para renderizar. Nada é mutado.
+ */
+
+export interface CategoriaAgregada {
+  categoria: Categoria;
+  total: number;
+  /** Fração do total gasto, de 0 a 1. */
+  fracao: number;
+  quantidade: number;
+  transacoes: Transacao[];
+}
+
+export interface Agregados {
+  totalGasto: number;
+  quantidade: number;
+  competencia?: string;
+
+  /** Categorias com gasto, ordenadas do maior para o menor. */
+  porCategoria: CategoriaAgregada[];
+  /** A categoria de maior gasto — o destaque da tela. */
+  maiorCategoria?: CategoriaAgregada;
+
+  /** Transações parceladas, ordenadas por valor. */
+  parcelas: Transacao[];
+  /** Soma das parcelas desta fatura. */
+  totalParcelas: number;
+
+  /** Preenchidos só quando a pessoa informa os ganhos. */
+  totalGanhos: number;
+  saldo?: number;
+  /** Fração da renda comprometida com a fatura, de 0 a 1. */
+  fracaoComprometida?: number;
+}
+
+export function calcularAgregados(relatorio: Relatorio): Agregados {
+  const { transacoes, totalGasto, competencia } = relatorio;
+
+  const porCategoria = agruparPorCategoria(transacoes, totalGasto);
+  const parcelas = transacoes
+    .filter((t) => t.parcelamento)
+    .sort((a, b) => b.valor - a.valor);
+
+  const totalGanhos = relatorio.ganhos.reduce((soma, g) => soma + g.valor, 0);
+
+  return {
+    totalGasto,
+    quantidade: transacoes.length,
+    competencia,
+    porCategoria,
+    maiorCategoria: porCategoria[0],
+    parcelas,
+    totalParcelas: parcelas.reduce((soma, t) => soma + t.valor, 0),
+    totalGanhos,
+    saldo: totalGanhos > 0 ? totalGanhos - totalGasto : undefined,
+    fracaoComprometida: totalGanhos > 0 ? totalGasto / totalGanhos : undefined,
+  };
+}
+
+function agruparPorCategoria(
+  transacoes: Transacao[],
+  totalGasto: number
+): CategoriaAgregada[] {
+  const mapa = new Map<Categoria, Transacao[]>();
+
+  for (const t of transacoes) {
+    const lista = mapa.get(t.categoria);
+    if (lista) {
+      lista.push(t);
+    } else {
+      mapa.set(t.categoria, [t]);
+    }
+  }
+
+  const agregadas: CategoriaAgregada[] = [];
+  for (const [categoria, lista] of mapa) {
+    const total = lista.reduce((soma, t) => soma + t.valor, 0);
+    agregadas.push({
+      categoria,
+      total,
+      fracao: totalGasto > 0 ? total / totalGasto : 0,
+      quantidade: lista.length,
+      // Dentro da categoria, maior gasto primeiro (a tela ordena assim por padrão).
+      transacoes: [...lista].sort((a, b) => b.valor - a.valor),
+    });
+  }
+
+  return agregadas.sort((a, b) => b.total - a.total);
+}
+
+/** Ordenações disponíveis na listagem por categoria (seção 9.3). */
+export type OrdemTransacao = 'valor' | 'data';
+
+/** Ordena uma lista de transações sem mutar a original. */
+export function ordenarTransacoes(
+  transacoes: Transacao[],
+  ordem: OrdemTransacao
+): Transacao[] {
+  const copia = [...transacoes];
+
+  if (ordem === 'valor') {
+    return copia.sort((a, b) => b.valor - a.valor);
+  }
+
+  // Por data: mais recente primeiro; transações sem data vão para o fim.
+  return copia.sort((a, b) => {
+    if (!a.data && !b.data) return 0;
+    if (!a.data) return 1;
+    if (!b.data) return -1;
+    return b.data.localeCompare(a.data);
+  });
+}

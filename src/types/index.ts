@@ -1,0 +1,51 @@
+/**
+ * Modelos de dados do Fatura Clara.
+ *
+ * IMPORTANTE: nada aqui é persistido. Estes tipos descrevem apenas o que vive
+ * em memória durante a sessão do usuário e desaparece ao fechar a aba.
+ */
+
+/** Categorias fixas do MVP. Toda transação recebe exatamente uma delas. */
+export const CATEGORIAS = [
+  'Alimentação',
+  'Mercado',
+  'Transporte',
+  'Saúde',
+  'Lazer',
+  'Assinaturas',
+  'Casa/Moradia',
+  'Educação',
+  'Vestuário',
+  'Compras/Varejo',
+  'Serviços',
+  'Outros',
+] as const;
+
+export type Categoria = (typeof CATEGORIAS)[number];
+
+export interface Transacao {
+  id: string; // gerado no cliente
+  descricao: string;
+  valor: number; // em reais (número, não string)
+  data?: string; // ISO, se disponível na fatura
+  categoria: Categoria;
+  /** `fixa` = despesa fixa do mês, só exibida; nunca é salva junto com a fatura. */
+  origem: 'fatura' | 'manual' | 'estorno' | 'fixa';
+  parcelamento?: {
+    parcelaAtual: number;
+    parcelaTotal: number;
+  };
+}
+
+export interface Ganho {
+  descricao: string;
+  valor: number;
+}
+
+export interface Relatorio {
+  competencia?: string; // ex.: "2026-07"
+  totalGasto: number;
+  transacoes: Transacao[];
+  ganhos: Ganho[]; // opcional; preenchido pela pessoa
+  saldo?: number; // ganhos - gastos, se ganhos informados
+}

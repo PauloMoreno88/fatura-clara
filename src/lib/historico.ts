@@ -1,0 +1,159 @@
+import { z } from 'zod';
+
+import { categoriaSchema } from './schema';
+import type { MesAgregado } from './comparacao';
+import type { Relatorio } from '../types';
+
+/**
+ * Cliente do histórico de faturas (só para quem está logado).
+ *
+ * Diferente do `/api/categorizar` — que só recebe descrições —, aqui as
+ * transações completas viajam, mas apenas quando a pessoa clica em "Salvar".
+ * O arquivo original (PDF/CSV) nunca é enviado.
+ */
+
+export type MotivoFalhaHistorico = 'nao-autenticado' | 'invalido' | 'limite' | 'indisponivel' | 'rede';
+
+export class FalhaNoHistorico extends Error {
+  readonly motivo: MotivoFalhaHistorico;
+
+  constructor(motivo: MotivoFalhaHistorico) {
+    super(motivo);
+    this.name = 'FalhaNoHistorico';
+    this.motivo = motivo;
+  }
+}
+
+export interface ResumoFatura {
+  competencia: string;
+  total: number;
+  quantidade: number;
+  atualizadoEm: string;
+}
+
+const resumosSchema = z.object({
+  faturas: z.array(
+    z.object({
+      competencia: z.string(),
+      total: z.number(),
+      quantidade: z.number(),
+      atualizadoEm: z.string(),
+    })
+  ),
+});
+
+const relatorioSalvoSchema = z.object({
+  competencia: z.string(),
+  totalGasto: z.number(),
+  transacoes: z.array(
+    z.object({
+      id: z.string(),
+      descricao: z.string(),
+      valor: z.number(),
+      data: z.string().optional(),
+      categoria: categoriaSchema,
+      origem: z.enum(['fatura', 'manual', 'estorno']),
+      parcelamento: z.object({ parcelaAtual: z.number(), parcelaTotal: z.number() }).optional(),
+    })
+  ),
+  ganhos: z.array(z.object({ descricao: z.string(), valor: z.number() })),
+});
+
+/** Chamada à API autenticada (cookie de sessão). Traduz falhas em `FalhaNoHistorico`. */
+export async function chamarApi(url: string, init?: RequestInit): Promise<unknown> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(url, {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(20_000),
+      ...init,
+    });
+  } catch {
+    throw new FalhaNoHistorico('rede');
+  }
+
+  if (resposta.status === 401) throw new FalhaNoHistorico('nao-autenticado');
+  if (resposta.status === 400) throw new FalhaNoHistorico('invalido');
+  if (resposta.status === 409) throw new FalhaNoHistorico('limite');
+  if (!resposta.ok) throw new FalhaNoHistorico('indisponivel');
+
+  try {
+    return await resposta.json();
+  } catch {
+    throw new FalhaNoHistorico('indisponivel');
+  }
+}
+
+export async function listarFaturas(): Promise<ResumoFatura[]> {
+  const validado = resumosSchema.safeParse(await chamarApi('/api/faturas'));
+  if (!validado.success) throw new FalhaNoHistorico('indisponivel');
+  return validado.data.faturas;
+}
+
+export async function carregarFatura(competencia: string): Promise<Relatorio> {
+  const validado = relatorioSalvoSchema.safeParse(await chamarApi(`/api/faturas/${competencia}`));
+  if (!validado.success) throw new FalhaNoHistorico('indisponivel');
+  return validado.data;
+}
+
+/** Salva (ou substitui) o relatório do mês. */
+export async function salvarFatura(relatorio: Relatorio, competencia: string): Promise<void> {
+  await chamarApi('/api/faturas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      competencia,
+      // Despesas fixas só existem na tela; a comparação soma as regras à parte.
+      transacoes: relatorio.transacoes
+        .filter((t) => t.origem !== 'fixa')
+        .map(({ descricao, valor, data, categoria, origem, parcelamento }) => ({
+        descricao,
+        valor,
+        data,
+        categoria,
+        origem,
+        parcelamento,
+      })),
+      ganhos: relatorio.ganhos,
+    }),
+  });
+}
+
+export async function apagarFatura(competencia: string): Promise<void> {
+  await chamarApi(`/api/faturas/${competencia}`, { method: 'DELETE' });
+}
+
+const comparacaoSchema = z.object({
+  meses: z.array(
+    z.object({
+      competencia: z.string(),
+      total: z.number(),
+      porCategoria: z.partialRecord(categoriaSchema, z.number()),
+    })
+  ),
+});
+
+/** Totais por mês e por categoria de tudo que foi salvo, do mais antigo ao mais recente. */
+export async function carregarComparacao(): Promise<MesAgregado[]> {
+  let resposta: Response;
+  try {
+    resposta = await fetch('/api/comparacao', {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new FalhaNoHistorico('rede');
+  }
+  if (resposta.status === 401) throw new FalhaNoHistorico('nao-autenticado');
+  if (!resposta.ok) throw new FalhaNoHistorico('indisponivel');
+
+  let json: unknown;
+  try {
+    json = await resposta.json();
+  } catch {
+    throw new FalhaNoHistorico('indisponivel');
+  }
+  const validado = comparacaoSchema.safeParse(json);
+  if (!validado.success) throw new FalhaNoHistorico('indisponivel');
+  return validado.data.meses;
+}

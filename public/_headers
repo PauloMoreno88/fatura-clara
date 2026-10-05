@@ -1,0 +1,17 @@
+# Cabeçalhos HTTP aplicados pelo Cloudflare Pages a todas as respostas.
+# Reforçam a postura de segurança (seção 11). Ver SECURITY.md.
+#
+# ⚠️ A CSP abaixo precisa ser conferida no navegador após o deploy (procurar
+# violações no console). Ela libera exatamente o que o app usa:
+#   - Turnstile: script + iframe + conexão a challenges.cloudflare.com
+#   - Cloudflare Web Analytics: script de static.cloudflareinsights.com
+#   - Emotion/MUI: injetam <style>, por isso style-src 'unsafe-inline'
+#   - pdf.js: worker do mesmo domínio, às vezes via blob:
+#   - O endpoint /api é da mesma origem (connect-src 'self')
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
