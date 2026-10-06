@@ -32,8 +32,20 @@ export function urlGemini(modelo: string): string {
 /** Teto rígido de saída. O output é o lado caro da conta (seção 11). */
 export const TETO_TOKENS_SAIDA = 8192;
 
-/** Se o Gemini não responder nisso, desistimos em vez de segurar a pessoa. */
-export const TIMEOUT_MS = 20_000;
+/**
+ * Se o Gemini não responder nisso (por lote), desistimos em vez de segurar a pessoa.
+ *
+ * O modelo escreve ~25 tokens por item e leva de 0,3 a 0,6 s por item: 50 descrições numa
+ * chamada só levaram 17 a 30 s e estouravam o limite antigo de 20 s (erro 502). Por isso o
+ * pedido é dividido em lotes pequenos, que rodam em paralelo.
+ */
+export const TIMEOUT_MS = 25_000;
+
+/** Descrições por chamada ao Gemini: no pior caso medido (~0,6 s/item), ~12 s por lote. */
+export const TAMANHO_DO_LOTE = 20;
+
+/** Quantos lotes rodam ao mesmo tempo (também limita o número de chamadas ao Gemini por pedido). */
+export const LOTES_EM_PARALELO = 8;
 
 export const CATEGORIA_PADRAO: Categoria = 'Outros';
 
@@ -140,6 +152,62 @@ export function montarCorpoDoPedido(descricoes: string[]): unknown {
  */
 export function calcularTetoDeSaida(quantidade: number): number {
   return Math.min(TETO_TOKENS_SAIDA, quantidade * 24 + 256);
+}
+
+// --- Lotes ------------------------------------------------------------------
+
+export function dividirEmLotes<T>(itens: T[], tamanho: number): T[][] {
+  const lotes: T[][] = [];
+  for (let i = 0; i < itens.length; i += tamanho) lotes.push(itens.slice(i, i + tamanho));
+  return lotes;
+}
+
+export interface ResultadoEmLotes {
+  /** Sempre do mesmo tamanho da entrada, na mesma ordem. */
+  categorias: Categoria[];
+  totalDeLotes: number;
+  /** Lotes que falharam: as descrições deles ficam em "Outros" e a pessoa pode recategorizar. */
+  lotesComFalha: number;
+}
+
+/**
+ * Categoriza em lotes, com no máximo `paralelo` lotes ao mesmo tempo.
+ *
+ * `categorizarLote` recebe um lote e devolve uma categoria por descrição. Se um lote falhar (ou
+ * devolver a quantidade errada), só ele cai em "Outros": os demais continuam valendo. Quem chama
+ * decide se uma falha total é erro.
+ */
+export async function categorizarEmLotes(
+  descricoes: string[],
+  categorizarLote: (lote: string[]) => Promise<Categoria[]>,
+  opcoes: { tamanhoDoLote?: number; paralelo?: number } = {}
+): Promise<ResultadoEmLotes> {
+  const lotes = dividirEmLotes(descricoes, opcoes.tamanhoDoLote ?? TAMANHO_DO_LOTE);
+  const resultados: (Categoria[] | null)[] = new Array(lotes.length).fill(null);
+
+  let proximo = 0;
+  async function trabalhador(): Promise<void> {
+    for (;;) {
+      const indice = proximo++;
+      if (indice >= lotes.length) return;
+      try {
+        const categorias = await categorizarLote(lotes[indice]);
+        resultados[indice] = categorias.length === lotes[indice].length ? categorias : null;
+      } catch {
+        resultados[indice] = null;
+      }
+    }
+  }
+
+  const quantos = Math.min(opcoes.paralelo ?? LOTES_EM_PARALELO, lotes.length);
+  await Promise.all(Array.from({ length: quantos }, trabalhador));
+
+  const categorias = resultados.flatMap((r, i) => r ?? new Array<Categoria>(lotes[i].length).fill(CATEGORIA_PADRAO));
+  return {
+    categorias,
+    totalDeLotes: lotes.length,
+    lotesComFalha: resultados.filter((r) => r === null).length,
+  };
 }
 
 // --- Resposta do modelo -----------------------------------------------------

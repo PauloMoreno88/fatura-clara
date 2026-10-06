@@ -31,10 +31,11 @@ const URL_ENDPOINT = import.meta.env.DEV
 
 /**
  * Teto de espera do cliente (seção 9.2: "timeout tratado → erro amigável").
- * Um pouco acima do timeout do Worker para o Gemini (20s), para o erro do
- * servidor chegar antes de estourarmos aqui, quando possível.
+ * O servidor categoriza em lotes paralelos de até 25 s cada; com muitas descrições podem
+ * ser algumas rodadas, então esperamos bem mais que um lote, para o erro do servidor
+ * chegar antes de estourarmos aqui, quando possível.
  */
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 70_000;
 
 /**
  * Pede ao endpoint a categoria de cada descrição.

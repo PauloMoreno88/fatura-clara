@@ -134,6 +134,7 @@ Definidas em `src/types/index.ts` como `const CATEGORIAS`. Qualquer categoria no
 - Modelo: `gemini-flash-lite-latest` (alias `-latest`). Pode ser sobrescrito pela env `GEMINI_MODEL`.
 - **Não enviar `thinkingConfig`** — modelos flash-lite recentes rejeitam `thinkingBudget: 0` com 400.
 - Temperatura 0 (classificação não quer criatividade).
+- **Categorização em lotes.** O servidor divide as descrições em lotes de 20 (`TAMANHO_DO_LOTE`) e chama o Gemini em paralelo (até 8 lotes, 25 s por lote). Motivo: o modelo leva ~0,3 a 0,6 s por item, então 50 descrições numa chamada só (17 a 30 s) estouravam o timeout e davam 502. Se um lote falhar, só ele cai em "Outros"; só falha tudo (502) se todos falharem. O formato de resposta com índice por item foi mantido de propósito: uma lista simples em ordem é 4x mais barata, mas arrisca desalinhar categorias.
 - `maxOutputTokens` calculado dinamicamente por `calcularTetoDeSaida()`.
 
 ## Variáveis de ambiente

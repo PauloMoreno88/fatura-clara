@@ -3,6 +3,7 @@ import {
   PADRAO_MAX_CHARS_ENTRADA,
   PADRAO_MAX_TRANSACOES,
   TIMEOUT_MS,
+  categorizarEmLotes,
   lerNumero,
   montarCorpoDoPedido,
   reconciliar,
@@ -126,7 +127,57 @@ export const onRequestPost = async (contexto: Contexto): Promise<Response> => {
   return responderJson(200, { categorias }, origemPermitida);
 };
 
+/**
+ * Divide em lotes e chama o Gemini em paralelo. Falha só se TODOS os lotes falharem; se alguns
+ * falharem, as descrições deles ficam em "Outros" (a pessoa pode recategorizar) e as demais valem.
+ */
 async function categorizarComGemini(
+  descricoes: string[],
+  chave: string,
+  modelo: string
+): Promise<Categoria[]> {
+  const { categorias, totalDeLotes, lotesComFalha } = await categorizarEmLotes(descricoes, (lote) =>
+    categorizarLote(lote, chave, modelo)
+  );
+
+  if (lotesComFalha === totalDeLotes) throw new Error('todos os lotes falharam');
+  if (lotesComFalha > 0) {
+    // Só contagem, nunca conteúdo.
+    console.error(`categorização parcial: ${lotesComFalha} de ${totalDeLotes} lotes falharam`);
+  }
+  return categorias;
+}
+
+/** Status que valem uma segunda tentativa: limite de uso ou instabilidade momentânea do Gemini. */
+const STATUS_COM_NOVA_TENTATIVA = new Set([429, 500, 502, 503, 504]);
+
+async function categorizarLote(
+  descricoes: string[],
+  chave: string,
+  modelo: string
+): Promise<Categoria[]> {
+  try {
+    return await chamarGemini(descricoes, chave, modelo);
+  } catch (erro) {
+    const status = erro instanceof ErroDoGemini ? erro.status : 0;
+    if (!STATUS_COM_NOVA_TENTATIVA.has(status)) throw erro;
+    // Uma única nova tentativa, depois de uma pausa curta.
+    await new Promise((r) => setTimeout(r, 1500));
+    return chamarGemini(descricoes, chave, modelo);
+  }
+}
+
+class ErroDoGemini extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`gemini respondeu ${status}`);
+    this.name = 'ErroDoGemini';
+    this.status = status;
+  }
+}
+
+async function chamarGemini(
   descricoes: string[],
   chave: string,
   modelo: string
@@ -143,7 +194,7 @@ async function categorizarComGemini(
   });
 
   if (!resposta.ok) {
-    throw new Error(`gemini respondeu ${resposta.status}`);
+    throw new ErroDoGemini(resposta.status);
   }
 
   const dados = (await resposta.json()) as {
