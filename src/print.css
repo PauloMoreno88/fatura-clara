@@ -48,3 +48,10 @@
     padding-bottom: 0 !important;
   }
 }
+
+/* O contêiner do Turnstile (canto da tela) não faz parte do relatório impresso. */
+@media print {
+  .turnstile-canto {
+    display: none !important;
+  }
+}

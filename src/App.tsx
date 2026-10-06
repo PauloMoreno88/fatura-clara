@@ -195,7 +195,13 @@ export default function App() {
 
       {etapa === 'erro' && <TelaErro tipo={tipoErro} onTentarNovamente={recomecar} />}
 
-      <div ref={containerRef} />
+      {/* Contêiner do Turnstile: invisível, a menos que a Cloudflare exija uma interação; aí aparece
+          neste canto, visível em qualquer tela (e fora da impressão). */}
+      <div
+        ref={containerRef}
+        className="turnstile-canto"
+        style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 1400 }}
+      />
     </>
   );
 

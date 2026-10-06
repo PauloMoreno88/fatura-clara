@@ -18,6 +18,9 @@ const SITE_KEY_TESTE = '1x00000000000000000000AA';
 /** Quanto tempo `obterToken` espera o widget ficar pronto (o script pode ainda estar carregando). */
 const ESPERA_DO_WIDGET_MS = 8000;
 
+/** Quanto tempo o desafio pode levar. Passado isso, falhamos em vez de deixar a tela parada para sempre. */
+const LIMITE_DO_DESAFIO_MS = 30_000;
+
 function resolverSiteKey(): string {
   const doAmbiente = import.meta.env.VITE_TURNSTILE_SITE_KEY;
   if (doAmbiente) return doAmbiente;
@@ -158,7 +161,22 @@ export function useTurnstile() {
     return new Promise<string>((resolver, rejeitar) => {
       // Um resolvedor pendente anterior não deve ficar preso.
       pendentesRef.current?.rejeitar(new Error('turnstile-substituido'));
-      pendentesRef.current = { resolver, rejeitar };
+
+      const limite = setTimeout(() => {
+        pendentesRef.current = null;
+        rejeitar(new Error('turnstile-demorou'));
+      }, LIMITE_DO_DESAFIO_MS);
+
+      pendentesRef.current = {
+        resolver: (token) => {
+          clearTimeout(limite);
+          resolver(token);
+        },
+        rejeitar: (erro) => {
+          clearTimeout(limite);
+          rejeitar(erro);
+        },
+      };
 
       // reset garante um token novo (o anterior é de uso único); execute dispara.
       window.turnstile!.reset(id);
