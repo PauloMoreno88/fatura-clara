@@ -202,3 +202,28 @@ describe('ordenarTransacoes', () => {
     assert.deepEqual(trans, copia);
   });
 });
+
+describe('banco de origem', () => {
+  test('cada gasto e estorno carrega o banco da fatura', () => {
+    const ex = { ...extracao([t('IFOOD', 10)]), banco: 'Nubank', creditos: [t('LOJA X', 5)] };
+    const r = montarRelatorio(ex, new Map());
+    assert.deepEqual(r.transacoes.map((x) => x.banco), ['Nubank', 'Nubank']);
+  });
+
+  test('porBanco soma por banco, ordena do maior e agrupa gastos sem banco', () => {
+    const base = { categoria: 'Outros', origem: 'fatura' };
+    const transacoes = [
+      { id: '1', descricao: 'A', valor: 100, banco: 'Nubank', ...base },
+      { id: '2', descricao: 'B', valor: 300, banco: 'C6 Bank', ...base },
+      { id: '3', descricao: 'C', valor: 50, banco: 'Nubank', ...base },
+      { id: '4', descricao: 'D', valor: 50, ...base, origem: 'manual' },
+    ];
+    const ag = calcularAgregados({ totalGasto: 500, transacoes, ganhos: [] });
+    assert.deepEqual(ag.porBanco.map((b) => [b.banco, b.total, b.quantidade]), [
+      ['C6 Bank', 300, 1],
+      ['Nubank', 150, 2],
+      ['Manuais e fixas', 50, 1],
+    ]);
+    assert.equal(ag.porBanco[0].fracao, 0.6);
+  });
+});

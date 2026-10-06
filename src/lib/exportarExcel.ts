@@ -29,6 +29,7 @@ export function sanitizarCelula(valor: string): string {
 interface LinhaPlanilha {
   Descrição: string;
   Categoria: string;
+  Banco: string;
   Valor: number;
   Data: string;
   Parcela: string;
@@ -40,6 +41,7 @@ export function montarLinhasDaPlanilha(relatorio: Relatorio): LinhaPlanilha[] {
     // Só os campos de texto podem carregar fórmula; valor é número.
     Descrição: sanitizarCelula(t.descricao),
     Categoria: sanitizarCelula(t.categoria),
+    Banco: sanitizarCelula(t.banco ?? ''),
     Valor: t.valor,
     Data: t.data ?? '',
     Parcela: t.parcelamento
@@ -71,6 +73,7 @@ export async function exportarExcel(relatorio: Relatorio): Promise<void> {
   planilha['!cols'] = [
     { wch: 36 }, // Descrição
     { wch: 16 }, // Categoria
+    { wch: 18 }, // Banco
     { wch: 12 }, // Valor
     { wch: 12 }, // Data
     { wch: 10 }, // Parcela

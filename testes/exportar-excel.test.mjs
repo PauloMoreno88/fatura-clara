@@ -64,6 +64,7 @@ describe('montarLinhasDaPlanilha', () => {
     assert.deepEqual(Object.keys(linhas[0]), [
       'Descrição',
       'Categoria',
+      'Banco',
       'Valor',
       'Data',
       'Parcela',

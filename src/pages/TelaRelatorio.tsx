@@ -16,7 +16,6 @@ import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
-import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -30,11 +29,19 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { DialogoNovoGasto } from '../components/DialogoNovoGasto';
 import { EspacoPublicidade } from '../components/EspacoPublicidade';
+import { GraficoBancos } from '../components/GraficoBancos';
+import { DicaDoGasto } from '../components/DicaDoGasto';
 import { GraficoRosca } from '../components/GraficoRosca';
 import { SalvarNoHistorico } from '../components/SalvarNoHistorico';
 import { SeletorCategoria } from '../components/SeletorCategoria';
+import { TagBanco } from '../components/TagBanco';
 import { calcularAgregados, ordenarTransacoes } from '../lib/agregados';
-import { adicionarGasto, definirRenda, recategorizar, removerTransacao } from '../lib/editarRelatorio';
+import {
+  adicionarGasto,
+  definirRenda,
+  recategorizar,
+  removerTransacao,
+} from '../lib/editarRelatorio';
 import { exportarExcel } from '../lib/exportarExcel';
 import { CORES_CATEGORIA } from '../lib/cores';
 import {
@@ -83,7 +90,8 @@ export function TelaRelatorio({
   // despesas fixas e para o "Salvar no histórico" (um só seletor, um só mês).
   const [mesEscolhido, setMesEscolhido] = useState('');
   const mesDoRelatorio =
-    atual.competencia ?? (/^\d{4}-(0[1-9]|1[0-2])$/.test(mesEscolhido) ? mesEscolhido : undefined);
+    atual.competencia ??
+    (/^\d{4}-(0[1-9]|1[0-2])$/.test(mesEscolhido) ? mesEscolhido : undefined);
   const { data: sessao } = useSession();
   const localDoSeletor = localDoSeletorDeMes(atual.competencia, !!sessao);
   const faltaEscolherMes = localDoSeletor === 'resumo' && !mesDoRelatorio;
@@ -91,7 +99,10 @@ export function TelaRelatorio({
     () => (mesDoRelatorio ? comoTransacoes(regrasFixas, mesDoRelatorio) : []),
     [regrasFixas, mesDoRelatorio]
   );
-  const totalFixas = useMemo(() => fixasDoMes.reduce((soma, t) => soma + t.valor, 0), [fixasDoMes]);
+  const totalFixas = useMemo(
+    () => fixasDoMes.reduce((soma, t) => soma + t.valor, 0),
+    [fixasDoMes]
+  );
 
   const exibido = useMemo<Relatorio>(
     () =>
@@ -114,7 +125,9 @@ export function TelaRelatorio({
   function aoMudarRenda(texto: string) {
     setRendaTexto(texto);
     const valor = converterValorBr(texto);
-    setErroRenda(texto.trim() !== '' && valor === null ? 'Use vírgula: ex. 1.500,00' : undefined);
+    setErroRenda(
+      texto.trim() !== '' && valor === null ? 'Use vírgula: ex. 1.500,00' : undefined
+    );
     setAtual((r) => definirRenda(r, valor));
   }
 
@@ -170,8 +183,8 @@ export function TelaRelatorio({
             <Alert severity="warning" sx={{ mb: 2, '@media print': { display: 'none' } }}>
               {arquivosNaoReconhecidos.length === 1 ? (
                 <>
-                  O arquivo <strong>{arquivosNaoReconhecidos[0]}</strong> não foi reconhecido e
-                  não entrou no relatório. Se quiser incluir esses gastos,{' '}
+                  O arquivo <strong>{arquivosNaoReconhecidos[0]}</strong> não foi
+                  reconhecido e não entrou no relatório. Se quiser incluir esses gastos,{' '}
                   <strong>adicione-os manualmente</strong> usando o botão abaixo.
                 </>
               ) : (
@@ -196,7 +209,9 @@ export function TelaRelatorio({
             }}
           >
             <Box>
-              <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}>
+              <Typography
+                sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}
+              >
                 Total gasto
               </Typography>
               <Typography
@@ -211,20 +226,35 @@ export function TelaRelatorio({
               </Typography>
             </Box>
 
-            <Divider orientation="vertical" flexItem sx={{ mb: 0.5, display: { xs: 'none', sm: 'block' } }} />
+            <Divider
+              orientation="vertical"
+              flexItem
+              sx={{ mb: 0.5, display: { xs: 'none', sm: 'block' } }}
+            />
 
             <Box>
-              <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}>
+              <Typography
+                sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}
+              >
                 Transações
               </Typography>
-              <Typography sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+              <Typography
+                sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+              >
                 {agregados.quantidade}
               </Typography>
             </Box>
 
             {competencia && (
               <Box>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}>
+                <Typography
+                  sx={{
+                    fontSize: 13,
+                    color: 'text.secondary',
+                    fontWeight: 500,
+                    mb: 0.75,
+                  }}
+                >
                   Mês de referência
                 </Typography>
                 <Typography sx={{ fontSize: 22, fontWeight: 700 }}>
@@ -237,7 +267,14 @@ export function TelaRelatorio({
                 para as despesas fixas e para o "Salvar no histórico". */}
             {localDoSeletor === 'resumo' && (
               <Box sx={{ '@media print': { display: 'none' } }}>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}>
+                <Typography
+                  sx={{
+                    fontSize: 13,
+                    color: 'text.secondary',
+                    fontWeight: 500,
+                    mb: 0.75,
+                  }}
+                >
                   Mês de referência
                 </Typography>
                 <TextField
@@ -245,11 +282,12 @@ export function TelaRelatorio({
                   size="small"
                   value={mesEscolhido}
                   onChange={(e) => setMesEscolhido(e.target.value)}
-                  slotProps={{ htmlInput: { 'aria-label': 'Mês de referência da fatura' } }}
+                  slotProps={{
+                    htmlInput: { 'aria-label': 'Mês de referência da fatura' },
+                  }}
                 />
               </Box>
             )}
-
           </Paper>
 
           {/* --- Ajustes do mês: ganhos e despesas fixas, lado a lado ------ */}
@@ -258,109 +296,128 @@ export function TelaRelatorio({
               display: 'grid',
               gridTemplateColumns: {
                 xs: '1fr',
-                md: fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0) ? '1fr 1fr' : '1fr',
+                md:
+                  fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)
+                    ? '1fr 1fr'
+                    : '1fr',
               },
               gap: 2,
               mb: 3,
               alignItems: 'stretch',
             }}
           >
-          {/* --- Card de ganhos --------------------------------------- */}
-          <Paper
-            sx={{
-              p: { xs: '18px 20px', md: '18px 24px' },
-              display: 'flex',
-              alignItems: 'center',
-              gap: 3,
-              flexWrap: 'wrap',
-              '@media print': { display: 'none' },
-            }}
-          >
-            <Box sx={{ flex: 1, minWidth: 200 }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 0.25 }}>
-                Informe seus ganhos{' '}
-                <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
-                  (opcional)
-                </Box>
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Preencha para ver quanto da renda a fatura comprometeu.
-              </Typography>
-            </Box>
-            <Box>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  height: 44,
-                  border: '1px solid',
-                  borderColor: erroRenda ? 'warning.main' : 'divider',
-                  borderRadius: '10px',
-                  px: 1.75,
-                  minWidth: 190,
-                }}
-              >
-                <Typography sx={{ color: 'text.secondary', fontWeight: 600, fontSize: 15, mr: 0.75 }}>
-                  R$
-                </Typography>
-                <Box
-                  component="input"
-                  value={rendaTexto}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => aoMudarRenda(e.target.value)}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                  sx={{
-                    border: 'none',
-                    outline: 'none',
-                    fontSize: 17,
-                    fontWeight: 700,
-                    width: '100%',
-                    bgcolor: 'transparent',
-                    color: 'text.primary',
-                    fontFamily: 'inherit',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                />
-              </Box>
-              {erroRenda && (
-                <Typography sx={{ fontSize: 12, color: 'warning.dark', mt: 0.5 }}>
-                  {erroRenda}
-                </Typography>
-              )}
-            </Box>
-            <ResumoRendaInline agregados={agregados} />
-          </Paper>
-
-          {/* --- Despesas fixas deste mês ----------------------------- */}
-          {(fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)) && (
+            {/* --- Card de ganhos --------------------------------------- */}
             <Paper
               sx={{
-                p: { xs: '14px 20px', md: '18px 24px' },
+                p: { xs: '18px 20px', md: '18px 24px' },
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2,
+                gap: 3,
                 flexWrap: 'wrap',
                 '@media print': { display: 'none' },
               }}
             >
-              <Typography variant="body2" sx={{ flex: 1, minWidth: 220 }}>
-                {!mesDoRelatorio
-                  ? 'Não identificamos o mês desta fatura. Escolha o mês de referência, no resumo acima, para incluir suas despesas fixas.'
-                  : fixasDoMes.length === 0
-                    ? `Nenhuma despesa fixa vale em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}.`
-                    : `Você tem ${fixasDoMes.length} ${fixasDoMes.length === 1 ? 'despesa fixa' : 'despesas fixas'} ${
-                        atual.competencia ? 'neste mês' : `em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}`
-                      }, somando ${formatarBrl(totalFixas)}.`}
-              </Typography>
-              {fixasDoMes.length > 0 && (
-                <FormControlLabel
-                  control={<Switch checked={incluirFixas} onChange={(e) => setIncluirFixas(e.target.checked)} />}
-                  label="Incluir no relatório"
-                  sx={{ mr: 0 }}
-                />
-              )}
+              <Box sx={{ flex: 1, minWidth: 200 }}>
+                <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 0.25 }}>
+                  Informe seus ganhos{' '}
+                  <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
+                    (opcional)
+                  </Box>
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Preencha para ver quanto da renda a fatura comprometeu.
+                </Typography>
+              </Box>
+              <Box>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    height: 44,
+                    border: '1px solid',
+                    borderColor: erroRenda ? 'warning.main' : 'divider',
+                    borderRadius: '10px',
+                    px: 1.75,
+                    minWidth: 190,
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      color: 'text.secondary',
+                      fontWeight: 600,
+                      fontSize: 15,
+                      mr: 0.75,
+                    }}
+                  >
+                    R$
+                  </Typography>
+                  <Box
+                    component="input"
+                    value={rendaTexto}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      aoMudarRenda(e.target.value)
+                    }
+                    placeholder="0,00"
+                    inputMode="decimal"
+                    sx={{
+                      border: 'none',
+                      outline: 'none',
+                      fontSize: 17,
+                      fontWeight: 700,
+                      width: '100%',
+                      bgcolor: 'transparent',
+                      color: 'text.primary',
+                      fontFamily: 'inherit',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  />
+                </Box>
+                {erroRenda && (
+                  <Typography sx={{ fontSize: 12, color: 'warning.dark', mt: 0.5 }}>
+                    {erroRenda}
+                  </Typography>
+                )}
+              </Box>
+              <ResumoRendaInline agregados={agregados} />
             </Paper>
-          )}
+
+            {/* --- Despesas fixas deste mês ----------------------------- */}
+            {(fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)) && (
+              <Paper
+                sx={{
+                  p: { xs: '14px 20px', md: '18px 24px' },
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  flexWrap: 'wrap',
+                  '@media print': { display: 'none' },
+                }}
+              >
+                <Typography variant="body2" sx={{ flex: 1, minWidth: 220 }}>
+                  {!mesDoRelatorio
+                    ? 'Não identificamos o mês desta fatura. Escolha o mês de referência, no resumo acima, para incluir suas despesas fixas.'
+                    : fixasDoMes.length === 0
+                      ? `Nenhuma despesa fixa vale em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}.`
+                      : `Você tem ${fixasDoMes.length} ${fixasDoMes.length === 1 ? 'despesa fixa' : 'despesas fixas'} ${
+                          atual.competencia
+                            ? 'neste mês'
+                            : `em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}`
+                        }, somando ${formatarBrl(totalFixas)}.`}
+                </Typography>
+                {fixasDoMes.length > 0 && (
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={incluirFixas}
+                        onChange={(e) => setIncluirFixas(e.target.checked)}
+                      />
+                    }
+                    label="Incluir no relatório"
+                    sx={{ mr: 0 }}
+                  />
+                )}
+              </Paper>
+            )}
           </Box>
 
           {/* --- Histórico: salvar este relatório --------------------- */}
@@ -370,164 +427,178 @@ export function TelaRelatorio({
             seletorNoResumo={localDoSeletor === 'resumo'}
           />
 
-          {/* --- Grid: destaque+gráfico | listagem -------------------- */}
-          <Grid container spacing={3}>
-            {/* Coluna esquerda: destaque + rosca */}
-            <Grid size={{ xs: 12, md: 5 }}>
-              <Stack
-                spacing={3}
+          {/* --- Visão geral: destaque e gráficos lado a lado ----------- */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: 'minmax(0,1fr)',
+                md: 'repeat(2, minmax(0,1fr))',
+                lg: 'minmax(0,0.8fr) minmax(0,1.2fr) minmax(0,1fr)',
+              },
+              gap: 3,
+              alignItems: 'stretch',
+            }}
+          >
+            {agregados.maiorCategoria && (
+              <Box
                 sx={{
-                  // Acompanha a rolagem da lista longa ao lado, se couber na altura da tela.
-                  '@media (min-width: 900px) and (min-height: 780px)': { position: 'sticky', top: 24 },
-                }}
-              >
-                {/* Card de destaque */}
-                {agregados.maiorCategoria && (
-                  <Box
-                    sx={{
-                      bgcolor: cores.tinta,
-                      borderRadius: '14px',
-                      p: '26px 26px 28px',
-                      color: '#fff',
-                      position: 'relative',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <Typography sx={{ fontSize: 14, fontWeight: 500, opacity: 0.8 }}>
-                      Seu maior gasto
-                    </Typography>
-                    {/* A categoria aparece grifada, como no extrato da tela inicial. */}
-                    <Box sx={{ mt: 1.25 }}>
-                      <Box
-                        component="span"
-                        sx={{
-                          fontSize: 24,
-                          fontWeight: 700,
-                          letterSpacing: '-0.02em',
-                          px: 0.75,
-                          mx: -0.75,
-                          backgroundImage: `linear-gradient(${CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff'}, ${CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff'})`,
-                          backgroundRepeat: 'no-repeat',
-                          backgroundPosition: '0 80%',
-                          backgroundSize: '100% 42%',
-                          // O grifo passa por baixo do nome logo depois de abrir.
-                          animation: 'fc-grifar 700ms cubic-bezier(.3,.7,.2,1) 350ms backwards',
-                        }}
-                      >
-                        {agregados.maiorCategoria.categoria}
-                      </Box>
-                    </Box>
-                    <Typography
-                      sx={{
-                        ...dinheiro,
-                        fontSize: { xs: '2.1rem', md: '2.6rem' },
-                        letterSpacing: '-0.03em',
-                        mt: 1.5,
-                        lineHeight: 1,
-                      }}
-                    >
-                      {formatarBrl(maiorAnimado)}
-                    </Typography>
-                    <Typography sx={{ mt: 1.5, fontSize: 15, opacity: 0.88 }}>
-                      {formatarPorcentagem(agregados.maiorCategoria.fracao)} da sua fatura
-                    </Typography>
-                  </Box>
-                )}
-
-                {/* Gráfico rosca */}
-                <Paper sx={{ p: 3 }}>
-                  <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
-                    Gastos por categoria
-                  </Typography>
-                  <GraficoRosca
-                    dados={agregados.porCategoria}
-                    total={agregados.totalGasto}
-                    quantidade={agregados.quantidade}
-                  />
-                </Paper>
-              </Stack>
-            </Grid>
-
-            {/* Coluna direita: listagem por categoria */}
-            <Grid size={{ xs: 12, md: 7 }}>
-              <Paper
-                sx={{
+                  // Em tela média ocupa a linha toda, para os dois gráficos ficarem lado a lado embaixo.
+                  gridColumn: { md: '1 / -1', lg: 'auto' },
+                  bgcolor: cores.tinta,
+                  borderRadius: '14px',
+                  p: '26px 26px 28px',
+                  color: '#fff',
+                  position: 'relative',
                   overflow: 'hidden',
                 }}
               >
-                {/* Header da listagem */}
-                <Box
+                <Typography sx={{ fontSize: 14, fontWeight: 500, opacity: 0.8 }}>
+                  Seu maior gasto
+                </Typography>
+                {/* A categoria aparece grifada, como no extrato da tela inicial. */}
+                <Box sx={{ mt: 1.25 }}>
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: 24,
+                      fontWeight: 700,
+                      letterSpacing: '-0.02em',
+                      px: 0.75,
+                      mx: -0.75,
+                      backgroundImage: `linear-gradient(${CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff'}, ${CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff'})`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: '0 80%',
+                      backgroundSize: '100% 42%',
+                      // O grifo passa por baixo do nome logo depois de abrir.
+                      animation:
+                        'fc-grifar 700ms cubic-bezier(.3,.7,.2,1) 350ms backwards',
+                    }}
+                  >
+                    {agregados.maiorCategoria.categoria}
+                  </Box>
+                </Box>
+                <Typography
                   sx={{
-                    px: 3,
-                    py: 2.5,
-                    borderBottom: '1px solid',
-                    borderColor: '#EEF0F2',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    flexWrap: 'wrap',
+                    ...dinheiro,
+                    fontSize: { xs: '2.1rem', md: '2.6rem' },
+                    letterSpacing: '-0.03em',
+                    mt: 1.5,
+                    lineHeight: 1,
                   }}
                 >
-                  <Typography sx={{ fontWeight: 700, fontSize: 16 }}>Onde você gastou</Typography>
-                  <Box sx={{ flex: 1 }} />
-                  <Button
-                    size="small"
-                    startIcon={<AddCircleOutlineIcon />}
-                    onClick={() => setDialogoAberto(true)}
-                    variant="outlined"
-                    sx={{
-                      borderStyle: 'dashed',
-                      color: 'primary.main',
-                      borderColor: '#B9C0C4',
-                      fontWeight: 600,
-                      fontSize: 13,
-                      height: 36,
-                      '@media print': { display: 'none' },
-                      '&:hover': { borderColor: 'primary.main', bgcolor: '#F3F8F7' },
-                    }}
-                  >
-                    Adicionar gasto
-                  </Button>
-                  <ToggleButtonGroup
-                    size="small"
-                    exclusive
-                    value={ordem}
-                    onChange={(_, v: OrdemTransacao | null) => v && setOrdem(v)}
-                    aria-label="ordenar transações"
-                    sx={{
-                      '@media print': { display: 'none' },
-                      '& .MuiToggleButton-root': {
-                        height: 36,
-                        px: 1.75,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        '&.Mui-selected': { bgcolor: 'primary.main', color: '#fff', '&:hover': { bgcolor: 'primary.dark' } },
-                      },
-                    }}
-                  >
-                    <ToggleButton value="valor">Valor</ToggleButton>
-                    <ToggleButton value="data">Data</ToggleButton>
-                  </ToggleButtonGroup>
-                </Box>
+                  {formatarBrl(maiorAnimado)}
+                </Typography>
+                <Typography sx={{ mt: 1.5, fontSize: 15, opacity: 0.88 }}>
+                  {formatarPorcentagem(agregados.maiorCategoria.fracao)} da sua fatura
+                </Typography>
+              </Box>
+            )}
+            <Paper sx={{ p: 3 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
+                Gastos por categoria
+              </Typography>
+              <GraficoRosca
+                dados={agregados.porCategoria}
+                total={agregados.totalGasto}
+                quantidade={agregados.quantidade}
+              />
+            </Paper>
+            <Paper sx={{ p: 3, alignSelf: 'start' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
+                Gastos por banco
+              </Typography>
+              <GraficoBancos dados={agregados.porBanco} />
+            </Paper>
+          </Box>
 
-                {/* Acordeões */}
-                <Box>
-                  {agregados.porCategoria.map((grupo) => (
-                    <CategoriaAcordeao
-                      key={grupo.categoria}
-                      grupo={grupo}
-                      totalGasto={agregados.totalGasto}
-                      ordem={ordem}
-                      abertoPorPadrao={telaGrande}
-                      indice={agregados.porCategoria.indexOf(grupo)}
-                      onRecategorizar={(id, cat) => setAtual((r) => recategorizar(r, id, cat))}
-                      onRemover={(id) => setAtual((r) => removerTransacao(r, id))}
-                    />
-                  ))}
-                </Box>
-              </Paper>
-            </Grid>
-          </Grid>
+          {/* --- Listagem: largura total, para o nome do gasto caber inteiro -- */}
+          <Box sx={{ mt: 3 }}>
+            <Paper
+              sx={{
+                overflow: 'hidden',
+              }}
+            >
+              {/* Header da listagem */}
+              <Box
+                sx={{
+                  px: 3,
+                  py: 2.5,
+                  borderBottom: '1px solid',
+                  borderColor: '#EEF0F2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <Typography sx={{ fontWeight: 700, fontSize: 16 }}>
+                  Onde você gastou
+                </Typography>
+                <Box sx={{ flex: 1 }} />
+                <Button
+                  size="small"
+                  startIcon={<AddCircleOutlineIcon />}
+                  onClick={() => setDialogoAberto(true)}
+                  variant="outlined"
+                  sx={{
+                    borderStyle: 'dashed',
+                    color: 'primary.main',
+                    borderColor: '#B9C0C4',
+                    fontWeight: 600,
+                    fontSize: 13,
+                    height: 36,
+                    '@media print': { display: 'none' },
+                    '&:hover': { borderColor: 'primary.main', bgcolor: '#F3F8F7' },
+                  }}
+                >
+                  Adicionar gasto
+                </Button>
+                <ToggleButtonGroup
+                  size="small"
+                  exclusive
+                  value={ordem}
+                  onChange={(_, v: OrdemTransacao | null) => v && setOrdem(v)}
+                  aria-label="ordenar transações"
+                  sx={{
+                    '@media print': { display: 'none' },
+                    '& .MuiToggleButton-root': {
+                      height: 36,
+                      px: 1.75,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      '&.Mui-selected': {
+                        bgcolor: 'primary.main',
+                        color: '#fff',
+                        '&:hover': { bgcolor: 'primary.dark' },
+                      },
+                    },
+                  }}
+                >
+                  <ToggleButton value="valor">Valor</ToggleButton>
+                  <ToggleButton value="data">Data</ToggleButton>
+                </ToggleButtonGroup>
+              </Box>
+
+              {/* Acordeões */}
+              <Box>
+                {agregados.porCategoria.map((grupo) => (
+                  <CategoriaAcordeao
+                    key={grupo.categoria}
+                    grupo={grupo}
+                    totalGasto={agregados.totalGasto}
+                    ordem={ordem}
+                    abertoPorPadrao={telaGrande}
+                    indice={agregados.porCategoria.indexOf(grupo)}
+                    onRecategorizar={(id, cat) =>
+                      setAtual((r) => recategorizar(r, id, cat))
+                    }
+                    onRemover={(id) => setAtual((r) => removerTransacao(r, id))}
+                  />
+                ))}
+              </Box>
+            </Paper>
+          </Box>
 
           {/* --- Parcelamentos --------------------------------------- */}
           {agregados.parcelas.length > 0 && (
@@ -539,8 +610,13 @@ export function TelaRelatorio({
 
           <EspacoPublicidade />
 
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 3, '@media print': { display: 'none' } }}>
-            Processado no seu navegador. Nada é guardado, a menos que você salve no histórico.
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mt: 3, '@media print': { display: 'none' } }}
+          >
+            Processado no seu navegador. Nada é guardado, a menos que você salve no
+            histórico.
           </Typography>
 
           {/* --- Rodapé: reiniciar ------------------------------------ */}
@@ -592,7 +668,8 @@ export function TelaRelatorio({
 
 /** Saldo e % comprometido — só quando renda > 0, inline no card de ganhos. */
 function ResumoRendaInline({ agregados }: { agregados: Agregados }) {
-  if (agregados.saldo === undefined || agregados.fracaoComprometida === undefined) return null;
+  if (agregados.saldo === undefined || agregados.fracaoComprometida === undefined)
+    return null;
   const estourou = agregados.saldo < 0;
   return (
     <Box
@@ -606,7 +683,9 @@ function ResumoRendaInline({ agregados }: { agregados: Agregados }) {
       }}
     >
       <Box>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 500, mb: 0.5 }}>
+        <Typography
+          sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 500, mb: 0.5 }}
+        >
           Saldo após a fatura
         </Typography>
         <Typography
@@ -616,11 +695,14 @@ function ResumoRendaInline({ agregados }: { agregados: Agregados }) {
             color: estourou ? 'warning.dark' : 'secondary.main',
           }}
         >
-          {estourou ? '– ' : ''}{formatarBrl(Math.abs(agregados.saldo))}
+          {estourou ? '– ' : ''}
+          {formatarBrl(Math.abs(agregados.saldo))}
         </Typography>
       </Box>
       <Box>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 500, mb: 0.5 }}>
+        <Typography
+          sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 500, mb: 0.5 }}
+        >
           Renda comprometida
         </Typography>
         <Typography sx={{ ...dinheiro, fontSize: 21 }}>
@@ -650,9 +732,13 @@ function CategoriaAcordeao({
 }) {
   const theme = useTheme();
   const telaGrande = useMediaQuery(theme.breakpoints.up('sm'));
-  const transacoes = useMemo(() => ordenarTransacoes(grupo.transacoes, ordem), [grupo.transacoes, ordem]);
+  const transacoes = useMemo(
+    () => ordenarTransacoes(grupo.transacoes, ordem),
+    [grupo.transacoes, ordem]
+  );
   const cor = CORES_CATEGORIA[grupo.categoria] ?? '#8A8F98';
-  const barW = totalGasto > 0 ? `${((grupo.total / totalGasto) * 100).toFixed(1)}%` : '0%';
+  const barW =
+    totalGasto > 0 ? `${((grupo.total / totalGasto) * 100).toFixed(1)}%` : '0%';
 
   return (
     <Accordion
@@ -664,24 +750,67 @@ function CategoriaAcordeao({
         borderBottom: '1px solid',
         borderColor: '#F0F2F3',
         '&:before': { display: 'none' },
-        '& .MuiAccordionSummary-root': { px: { xs: 2, sm: 3 }, transition: 'background-color 150ms', '&:hover': { bgcolor: cores.papel } },
+        '& .MuiAccordionSummary-root': {
+          px: { xs: 2, sm: 3 },
+          transition: 'background-color 150ms',
+          '&:hover': { bgcolor: cores.papel },
+        },
       }}
     >
-      <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: '#B9C0C4', fontSize: 20 }} />}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75, flex: 1, minWidth: 0, mr: 1.5 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon sx={{ color: '#B9C0C4', fontSize: 20 }} />}
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.75,
+            flex: 1,
+            minWidth: 0,
+            mr: 1.5,
+          }}
+        >
           {/* Tira de marca-texto na cor da categoria */}
-          <Box sx={{ width: 5, height: 30, borderRadius: '2px', bgcolor: cor, flexShrink: 0 }} />
+          <Box
+            sx={{
+              width: 5,
+              height: 30,
+              borderRadius: '2px',
+              bgcolor: cor,
+              flexShrink: 0,
+            }}
+          />
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 15, fontWeight: 600, color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Typography
+              sx={{
+                fontSize: 15,
+                fontWeight: 600,
+                color: 'text.primary',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {grupo.categoria}
             </Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>
-              {grupo.transacoes.length} {grupo.transacoes.length === 1 ? 'transação' : 'transações'}
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25, whiteSpace: 'nowrap' }}>
+              {grupo.transacoes.length}{' '}
+              {grupo.transacoes.length === 1 ? 'transação' : 'transações'}
             </Typography>
           </Box>
           {/* Mini bar — só desktop */}
           {telaGrande && (
-            <Box sx={{ width: 120, height: 8, bgcolor: '#F0F2F3', borderRadius: '6px', overflow: 'hidden', flexShrink: 0, display: { xs: 'none', md: 'block' } }}>
+            <Box
+              sx={{
+                width: 120,
+                height: 8,
+                bgcolor: '#F0F2F3',
+                borderRadius: '6px',
+                overflow: 'hidden',
+                flexShrink: 0,
+                display: { xs: 'none', md: 'block' },
+              }}
+            >
               <Box
                 sx={{
                   width: barW,
@@ -696,18 +825,43 @@ function CategoriaAcordeao({
               />
             </Box>
           )}
-          <Typography sx={{ ...dinheiro, fontSize: 15, minWidth: 108, textAlign: 'right', flexShrink: 0 }}>
+          <Typography
+            sx={{
+              ...dinheiro,
+              fontSize: 15,
+              minWidth: { xs: 92, sm: 108 },
+              textAlign: 'right',
+              flexShrink: 0,
+            }}
+          >
             {formatarBrl(grupo.total)}
           </Typography>
-          <Typography sx={{ ...dinheiro, fontSize: 12.5, color: 'text.secondary', fontWeight: 500, width: 42, textAlign: 'right', flexShrink: 0 }}>
+          <Typography
+            sx={{
+              ...dinheiro,
+              fontSize: 12.5,
+              color: 'text.secondary',
+              fontWeight: 500,
+              width: { xs: 36, sm: 42 },
+              textAlign: 'right',
+              flexShrink: 0,
+            }}
+          >
             {formatarPorcentagem(grupo.fracao)}
           </Typography>
         </Box>
       </AccordionSummary>
-      <AccordionDetails sx={{ p: 0, pl: { xs: 2, sm: '49px' }, pr: { xs: 2, sm: 3 }, pb: 1 }}>
+      <AccordionDetails
+        sx={{ p: 0, pl: { xs: 2, md: '49px' }, pr: { xs: 2, sm: 3 }, pb: 1 }}
+      >
         <Stack divider={<Divider />}>
           {transacoes.map((tx) => (
-            <LinhaTransacao key={tx.id} transacao={tx} onRecategorizar={onRecategorizar} onRemover={onRemover} />
+            <LinhaTransacao
+              key={tx.id}
+              transacao={tx}
+              onRecategorizar={onRecategorizar}
+              onRemover={onRemover}
+            />
           ))}
         </Stack>
       </AccordionDetails>
@@ -733,112 +887,198 @@ function LinhaTransacao({
         alignItems: 'center',
         minWidth: 0,
         py: 1.25,
-        // Celular: duas linhas (data, nome e valor em cima; categoria, parcela e remover embaixo).
-        // Telas maiores: tudo numa linha só.
-        columnGap: { xs: 1.5, sm: 1.75 },
+        // Celular e tablet: duas linhas (data, nome e valor em cima; banco, categoria, parcela e remover embaixo).
+        // Computador: tudo numa linha só, com o nome ocupando o espaço que sobrar.
+        columnGap: { xs: 1.5, md: 1.75 },
         rowGap: 0.75,
-        gridTemplateColumns: { xs: '40px minmax(0,1fr) auto', sm: '44px minmax(0,1fr) 150px 48px 96px 28px' },
+        gridTemplateColumns: {
+          xs: '40px minmax(0,1fr) auto',
+          md: '44px minmax(0,1fr) 150px 48px 100px 28px',
+        },
         gridTemplateAreas: {
           xs: '"data desc valor" ". extra extra"',
-          sm: '"data desc cat parc valor rem"',
+          md: '"data desc cat parc valor rem"',
         },
       }}
     >
       {/* Data sempre renderizada para manter alinhamento consistente */}
-      <Typography sx={{ ...dinheiro, fontSize: 12.5, fontWeight: 400, color: 'text.secondary', gridArea: 'data' }}>
-        {diaMes}
-      </Typography>
       <Typography
-        data-descricao
         sx={{
-          gridArea: 'desc',
-          fontSize: 14,
-          color: '#334040',
-          minWidth: 0,
-          fontWeight: 500,
-          lineHeight: 1.35,
-          // Celular: o nome quebra em até 2 linhas em vez de sumir; telas maiores: uma linha com reticências.
-          overflowWrap: 'anywhere',
-          display: '-webkit-box',
-          WebkitBoxOrient: 'vertical',
-          WebkitLineClamp: { xs: 2, sm: 1 },
-          overflow: 'hidden',
+          ...dinheiro,
+          fontSize: 12.5,
+          fontWeight: 400,
+          color: 'text.secondary',
+          gridArea: 'data',
         }}
       >
-        {transacao.descricao}
-        {transacao.origem === 'manual' && (
-          <Chip size="small" label="manual" sx={{ ml: 1, height: 18, fontSize: 10 }} variant="outlined" />
-        )}
-        {transacao.origem === 'estorno' && (
-          <Chip
-            size="small"
-            label="estorno"
-            sx={{ ml: 1, height: 18, fontSize: 10, color: '#1A6B3E', bgcolor: '#E8F5EE', border: '1px solid #9ACFB5' }}
-          />
-        )}
-        {transacao.origem === 'fixa' && (
-          <Chip
-            size="small"
-            label="fixa"
-            sx={{ ml: 1, height: 18, fontSize: 10, bgcolor: cores.marcaTexto, color: cores.tinta }}
-          />
-        )}
+        {diaMes}
       </Typography>
-      <Box sx={{ gridArea: 'extra', display: { xs: 'flex', sm: 'contents' }, alignItems: 'center', gap: 1, minWidth: 0 }}>
-      <Box sx={{ gridArea: { sm: 'cat' }, minWidth: 0, flex: { xs: '0 1 auto' } }}>
-        {transacao.origem === 'fixa' ? (
-          // Vem da regra cadastrada em "Despesas fixas": a categoria se muda lá, não aqui.
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{transacao.categoria}</Typography>
-        ) : (
-          <SeletorCategoria
-            valor={transacao.categoria}
-            rotulo={transacao.descricao}
-            onMudar={(cat) => onRecategorizar(transacao.id, cat)}
-          />
-        )}
+      <Box
+        sx={{
+          gridArea: 'desc',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.25,
+          minWidth: 0,
+        }}
+      >
+        <DicaDoGasto transacao={transacao}>
+          <Typography
+            data-descricao
+            sx={{
+              flex: '0 1 auto',
+              fontSize: 14,
+              color: '#334040',
+              minWidth: 0,
+              fontWeight: 500,
+              lineHeight: 1.35,
+              // Celular: o nome quebra em até 2 linhas em vez de sumir; computador: uma linha (o balão mostra o nome inteiro).
+              overflowWrap: 'anywhere',
+              display: '-webkit-box',
+              WebkitBoxOrient: 'vertical',
+              WebkitLineClamp: { xs: 2, md: 1 },
+              overflow: 'hidden',
+              cursor: 'default',
+            }}
+          >
+            {transacao.descricao}
+            {transacao.origem === 'manual' && (
+              <Chip
+                size="small"
+                label="manual"
+                sx={{ ml: 1, height: 18, fontSize: 10 }}
+                variant="outlined"
+              />
+            )}
+            {transacao.origem === 'estorno' && (
+              <Chip
+                size="small"
+                label="estorno"
+                sx={{
+                  ml: 1,
+                  height: 18,
+                  fontSize: 10,
+                  color: '#1A6B3E',
+                  bgcolor: '#E8F5EE',
+                  border: '1px solid #9ACFB5',
+                }}
+              />
+            )}
+            {transacao.origem === 'fixa' && (
+              <Chip
+                size="small"
+                label="fixa"
+                sx={{
+                  ml: 1,
+                  height: 18,
+                  fontSize: 10,
+                  bgcolor: cores.marcaTexto,
+                  color: cores.tinta,
+                }}
+              />
+            )}
+          </Typography>
+        </DicaDoGasto>
+        {/* Computador: a tag acompanha o nome, na mesma linha. No celular ela vai para a segunda linha. */}
+        <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0 }}>
+          <TagBanco banco={transacao.banco} />
+        </Box>
       </Box>
-      {/* Espaço fixo para a parcela: sem ele, o seletor de categoria mudava de lugar linha a linha. */}
-      <Box sx={{ gridArea: { sm: 'parc' }, flexShrink: 0 }}>
-        {transacao.parcelamento && (
-          <Chip
+      {/* No celular estes itens formam a segunda linha; no computador cada um ocupa a sua coluna. */}
+      <Box
+        sx={{
+          gridArea: 'extra',
+          display: { xs: 'flex', md: 'contents' },
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 1,
+          rowGap: 0.5,
+          minWidth: 0,
+        }}
+      >
+        <Box sx={{ display: { md: 'none' }, minWidth: 0 }}>
+          <TagBanco banco={transacao.banco} />
+        </Box>
+        <Box sx={{ gridArea: { md: 'cat' }, minWidth: 0 }}>
+          {transacao.origem === 'fixa' ? (
+            // Vem da regra cadastrada em "Despesas fixas": a categoria se muda lá, não aqui.
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {transacao.categoria}
+            </Typography>
+          ) : (
+            <SeletorCategoria
+              valor={transacao.categoria}
+              rotulo={transacao.descricao}
+              onMudar={(cat) => onRecategorizar(transacao.id, cat)}
+            />
+          )}
+        </Box>
+        {/* Espaço fixo para a parcela: sem ele, o seletor de categoria mudava de lugar linha a linha. */}
+        <Box sx={{ gridArea: { md: 'parc' }, flexShrink: 0 }}>
+          {transacao.parcelamento && (
+            <Chip
+              size="small"
+              variant="outlined"
+              label={`${transacao.parcelamento.parcelaAtual}/${transacao.parcelamento.parcelaTotal}`}
+              sx={{ height: 20, fontSize: 11 }}
+            />
+          )}
+        </Box>
+        {transacao.origem === 'manual' && (
+          <IconButton
             size="small"
-            variant="outlined"
-            label={`${transacao.parcelamento.parcelaAtual}/${transacao.parcelamento.parcelaTotal}`}
-            sx={{ height: 20, fontSize: 11 }}
-          />
+            onClick={() => onRemover(transacao.id)}
+            aria-label="remover gasto"
+            sx={{
+              gridArea: { md: 'rem' },
+              ml: { xs: 'auto', md: 0 },
+              justifySelf: 'end',
+              color: 'text.secondary',
+              '@media print': { display: 'none' },
+            }}
+          >
+            <DeleteOutlineIcon fontSize="small" />
+          </IconButton>
         )}
       </Box>
-      </Box>
-      <Typography sx={{ ...dinheiro, gridArea: 'valor', fontSize: 13.5, textAlign: 'right', whiteSpace: 'nowrap', color: transacao.origem === 'estorno' ? '#1A6B3E' : undefined }}>
+      <Typography
+        sx={{
+          ...dinheiro,
+          gridArea: 'valor',
+          fontSize: 13.5,
+          textAlign: 'right',
+          whiteSpace: 'nowrap',
+          color: transacao.origem === 'estorno' ? '#1A6B3E' : undefined,
+        }}
+      >
         {formatarBrl(transacao.valor)}
       </Typography>
-      {transacao.origem === 'manual' && (
-        <IconButton
-          size="small"
-          onClick={() => onRemover(transacao.id)}
-          aria-label="remover gasto"
-          sx={{ gridArea: 'rem', color: 'text.secondary', justifySelf: 'end', '@media print': { display: 'none' } }}
-        >
-          <DeleteOutlineIcon fontSize="small" />
-        </IconButton>
-      )}
     </Box>
   );
 }
 
-function SecaoParcelas({
-  parcelas,
-  total,
-}: {
-  parcelas: Transacao[];
-  total: number;
-}) {
+function SecaoParcelas({ parcelas, total }: { parcelas: Transacao[]; total: number }) {
   return (
     <Paper sx={{ mt: 3, overflow: 'hidden' }}>
-      <Box sx={{ px: 3, py: 2.5, borderBottom: '1px solid #EEF0F2', display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
+      <Box
+        sx={{
+          px: 3,
+          py: 2.5,
+          borderBottom: '1px solid #EEF0F2',
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          columnGap: 1.5,
+          rowGap: 0.5,
+        }}
+      >
         <CreditCardOutlinedIcon color="primary" />
         <Typography sx={{ fontWeight: 700, fontSize: 16 }}>Parcelamentos</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ flexBasis: { xs: '100%', sm: 'auto' } }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ flexBasis: { xs: '100%', sm: 'auto' } }}
+        >
           compras que continuam pesando nos próximos meses
         </Typography>
       </Box>
@@ -857,7 +1097,17 @@ function SecaoParcelas({
                 key={tx.id}
                 sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 3, py: 1.875 }}
               >
-                <Typography sx={{ fontSize: 15, fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Typography
+                  sx={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    flex: 1,
+                    minWidth: 0,
+                    // No celular o nome quebra em vez de ficar cortado.
+                    overflowWrap: 'anywhere',
+                    lineHeight: 1.3,
+                  }}
+                >
                   {tx.descricao}
                 </Typography>
                 {tx.parcelamento && (
@@ -875,9 +1125,26 @@ function SecaoParcelas({
                     }}
                   />
                 )}
-                <Typography sx={{ ...dinheiro, fontSize: 15, minWidth: 120, textAlign: 'right', flexShrink: 0 }}>
+                <Typography
+                  sx={{
+                    ...dinheiro,
+                    fontSize: 15,
+                    minWidth: { xs: 'auto', sm: 120 },
+                    whiteSpace: 'nowrap',
+                    textAlign: 'right',
+                    flexShrink: 0,
+                  }}
+                >
                   {formatarBrl(tx.valor)}
-                  <Box component="span" sx={{ fontFamily: 'inherit', fontSize: 12, color: 'text.secondary', fontWeight: 400 }}>
+                  <Box
+                    component="span"
+                    sx={{
+                      fontFamily: 'inherit',
+                      fontSize: 12,
+                      color: 'text.secondary',
+                      fontWeight: 400,
+                    }}
+                  >
                     /mês
                   </Box>
                 </Typography>

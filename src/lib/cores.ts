@@ -15,3 +15,27 @@ export const CORES_CATEGORIA: Record<Categoria, string> = {
   Serviços: '#78716C',
   Outros: '#8A8F98',
 };
+
+/** Identidade visual de cada banco: cor de referência da marca, cor do texto sobre ela e nome curto. */
+export interface IdentidadeDoBanco {
+  fundo: string;
+  texto: string;
+  curto: string;
+}
+
+const IDENTIDADES_BANCO: Record<string, IdentidadeDoBanco> = {
+  Nubank: { fundo: '#820AD1', texto: '#FFFFFF', curto: 'Nubank' },
+  'C6 Bank': { fundo: '#242424', texto: '#FFFFFF', curto: 'C6 Bank' },
+  // Laranja do Itaú: o texto escuro garante contraste (branco sobre ele ficaria abaixo de 4,5:1).
+  'Itaú Pão de Açúcar': { fundo: '#EC7000', texto: '#1A1208', curto: 'Itaú' },
+  'Mercado Pago': { fundo: '#00A7E8', texto: '#06293B', curto: 'Mercado Pago' },
+};
+
+/** Lançamentos sem banco (gastos manuais e despesas fixas). */
+export const BANCO_AVULSO = 'Manuais e fixas';
+const IDENTIDADE_AVULSA: IdentidadeDoBanco = { fundo: '#C9D1D3', texto: '#243030', curto: BANCO_AVULSO };
+
+export function identidadeDoBanco(banco: string | undefined): IdentidadeDoBanco {
+  if (!banco) return IDENTIDADE_AVULSA;
+  return IDENTIDADES_BANCO[banco] ?? { fundo: '#5B6670', texto: '#FFFFFF', curto: banco };
+}

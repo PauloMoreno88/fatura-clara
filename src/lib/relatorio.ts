@@ -58,6 +58,7 @@ export function montarRelatorio(
     data: montarData(bruta, extracao.competencia),
     categoria: categoriaPorDescricao.get(bruta.descricao) ?? 'Outros',
     origem: 'fatura',
+    banco: extracao.banco,
     parcelamento: bruta.parcelamento,
   }));
 
@@ -72,6 +73,7 @@ export function montarRelatorio(
       data: montarData(bruta, extracao.competencia),
       categoria: categoriaPorDescricao.get(bruta.descricao) ?? 'Outros',
       origem: 'estorno' as const,
+      banco: extracao.banco,
     }));
 
   const todas = [...transacoes, ...estornos];

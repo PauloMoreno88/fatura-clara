@@ -1,3 +1,4 @@
+import { BANCO_AVULSO } from './cores';
 import type { Categoria, Relatorio, Transacao } from '../types';
 
 /**
@@ -16,6 +17,15 @@ export interface CategoriaAgregada {
   transacoes: Transacao[];
 }
 
+export interface BancoAgregado {
+  /** Nome do banco, ou `BANCO_AVULSO` para gastos manuais e despesas fixas. */
+  banco: string;
+  total: number;
+  /** Fração do total gasto, de 0 a 1. */
+  fracao: number;
+  quantidade: number;
+}
+
 export interface Agregados {
   totalGasto: number;
   quantidade: number;
@@ -25,6 +35,8 @@ export interface Agregados {
   porCategoria: CategoriaAgregada[];
   /** A categoria de maior gasto — o destaque da tela. */
   maiorCategoria?: CategoriaAgregada;
+  /** Gasto por banco, do maior para o menor. */
+  porBanco: BancoAgregado[];
 
   /** Transações parceladas, ordenadas por valor. */
   parcelas: Transacao[];
@@ -54,12 +66,33 @@ export function calcularAgregados(relatorio: Relatorio): Agregados {
     competencia,
     porCategoria,
     maiorCategoria: porCategoria[0],
+    porBanco: agruparPorBanco(transacoes, totalGasto),
     parcelas,
     totalParcelas: parcelas.reduce((soma, t) => soma + t.valor, 0),
     totalGanhos,
     saldo: totalGanhos > 0 ? totalGanhos - totalGasto : undefined,
     fracaoComprometida: totalGanhos > 0 ? totalGasto / totalGanhos : undefined,
   };
+}
+
+export function agruparPorBanco(transacoes: Transacao[], totalGasto: number): BancoAgregado[] {
+  const mapa = new Map<string, { total: number; quantidade: number }>();
+  for (const t of transacoes) {
+    const chave = t.banco ?? BANCO_AVULSO;
+    const atual = mapa.get(chave) ?? { total: 0, quantidade: 0 };
+    atual.total += t.valor;
+    atual.quantidade += 1;
+    mapa.set(chave, atual);
+  }
+  return [...mapa]
+    .filter(([, v]) => v.total > 0)
+    .map(([banco, v]) => ({
+      banco,
+      total: v.total,
+      quantidade: v.quantidade,
+      fracao: totalGasto > 0 ? v.total / totalGasto : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
 }
 
 function agruparPorCategoria(

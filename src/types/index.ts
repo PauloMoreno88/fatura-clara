@@ -28,6 +28,8 @@ export interface Transacao {
   descricao: string;
   valor: number; // em reais (número, não string)
   data?: string; // ISO, se disponível na fatura
+  /** Banco da fatura de onde veio o gasto (ex.: 'Nubank'). Ausente em gastos manuais e despesas fixas. */
+  banco?: string;
   categoria: Categoria;
   /** `fixa` = despesa fixa do mês, só exibida; nunca é salva junto com a fatura. */
   origem: 'fatura' | 'manual' | 'estorno' | 'fixa';
