@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Integração com o Cloudflare Turnstile no cliente (seções 9.1 e 11).
@@ -14,6 +14,9 @@ const URL_SCRIPT =
 
 /** Chave de teste da Cloudflare que sempre passa — usada em dev sem chave real. */
 const SITE_KEY_TESTE = '1x00000000000000000000AA';
+
+/** Quanto tempo `obterToken` espera o widget ficar pronto (o script pode ainda estar carregando). */
+const ESPERA_DO_WIDGET_MS = 8000;
 
 function resolverSiteKey(): string {
   const doAmbiente = import.meta.env.VITE_TURNSTILE_SITE_KEY;
@@ -35,7 +38,7 @@ interface TurnstileApi {
     opcoes: {
       sitekey: string;
       callback: (token: string) => void;
-      'error-callback'?: () => void;
+      'error-callback'?: (codigo?: string | number) => void;
       'expired-callback'?: () => void;
       execution?: 'render' | 'execute';
       appearance?: 'always' | 'execute' | 'interaction-only';
@@ -65,7 +68,11 @@ function carregarScript(): Promise<void> {
     script.async = true;
     script.defer = true;
     script.onload = () => resolver();
-    script.onerror = () => rejeitar(new Error('falha ao carregar o Turnstile'));
+    script.onerror = () => {
+      // Permite tentar de novo numa próxima montagem (ex.: a rede voltou).
+      scriptCarregando = null;
+      rejeitar(new Error('falha ao carregar o Turnstile'));
+    };
     document.head.appendChild(script);
   });
 
@@ -75,12 +82,18 @@ function carregarScript(): Promise<void> {
 /**
  * Hook que gerencia o widget e expõe `obterToken()`.
  *
- * Renderize `<div ref={containerRef} />` em algum ponto sempre montado (o `App`).
- * `obterToken()` dispara o desafio e resolve com um token novo — de uso único,
- * então cada chamada gera um token fresco.
+ * `containerRef` é um **ref de função** (e não um objeto `useRef`) de propósito:
+ * o `App` só renderiza o `<div>` do widget depois de saber se há sessão, e troca de
+ * visão (site ↔ sistema) ao entrar ou sair da conta. Com um ref de objeto, o efeito
+ * rodava uma vez, via o contêiner ainda inexistente e desistia para sempre. Aqui o
+ * efeito acompanha o elemento: quando ele aparece, o widget é criado; quando ele
+ * muda ou some, o widget é refeito ou removido.
+ *
+ * Renderize `<div ref={containerRef} />`. `obterToken()` dispara o desafio e resolve
+ * com um token novo — de uso único, então cada chamada gera um token fresco.
  */
 export function useTurnstile() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   // Resolvedores pendentes de `obterToken`, atendidos pelo callback do widget.
   const pendentesRef = useRef<{
@@ -89,13 +102,12 @@ export function useTurnstile() {
   } | null>(null);
 
   useEffect(() => {
-    let cancelado = false;
-    const container = containerRef.current;
     if (!container) return;
+    let cancelado = false;
 
     carregarScript()
       .then(() => {
-        if (cancelado || !window.turnstile || !container) return;
+        if (cancelado || !window.turnstile) return;
 
         widgetIdRef.current = window.turnstile.render(container, {
           sitekey: resolverSiteKey(),
@@ -105,7 +117,9 @@ export function useTurnstile() {
             pendentesRef.current?.resolver(token);
             pendentesRef.current = null;
           },
-          'error-callback': () => {
+          'error-callback': (codigo) => {
+            // O código diz o motivo (ex.: 110200 = endereço não cadastrado no widget).
+            console.warn('Turnstile: erro', codigo);
             pendentesRef.current?.rejeitar(new Error('turnstile-erro'));
             pendentesRef.current = null;
           },
@@ -115,8 +129,8 @@ export function useTurnstile() {
           },
         });
       })
-      .catch(() => {
-        // Sem script, obterToken vai rejeitar; a UI cai no estado de verificação.
+      .catch((erro) => {
+        console.warn('Turnstile: não foi possível carregar o script', erro);
       });
 
     return () => {
@@ -127,25 +141,30 @@ export function useTurnstile() {
       }
       widgetIdRef.current = null;
     };
-  }, []);
+  }, [container]);
 
-  const obterToken = useCallback((): Promise<string> => {
+  const obterToken = useCallback(async (): Promise<string> => {
+    // O widget pode ainda estar sendo criado (script carregando): espera um pouco em vez de falhar já.
+    const limite = Date.now() + ESPERA_DO_WIDGET_MS;
+    while ((!widgetIdRef.current || !window.turnstile) && Date.now() < limite) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    const id = widgetIdRef.current;
+    if (!id || !window.turnstile) {
+      throw new Error('turnstile-indisponivel');
+    }
+
     return new Promise<string>((resolver, rejeitar) => {
-      const id = widgetIdRef.current;
-      if (!id || !window.turnstile) {
-        rejeitar(new Error('turnstile-indisponivel'));
-        return;
-      }
-
       // Um resolvedor pendente anterior não deve ficar preso.
       pendentesRef.current?.rejeitar(new Error('turnstile-substituido'));
       pendentesRef.current = { resolver, rejeitar };
 
       // reset garante um token novo (o anterior é de uso único); execute dispara.
-      window.turnstile.reset(id);
-      window.turnstile.execute(id);
+      window.turnstile!.reset(id);
+      window.turnstile!.execute(id);
     });
   }, []);
 
-  return { containerRef, obterToken };
+  return { containerRef: setContainer, obterToken };
 }
