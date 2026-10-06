@@ -7,6 +7,27 @@ diferente, procure pelo nome da opção.
 
 A postura de segurança e os tetos de gasto estão em [`SECURITY.md`](./SECURITY.md).
 
+## Estado atual (06/10/2026)
+
+**No ar:** https://spybank.pages.dev (projeto Pages `spybank`, ligado ao GitHub: cada `git push` na
+`main` publica sozinho). Banco D1 `spybank` com as migrações aplicadas. Segredos enviados:
+`GEMINI_API_KEY`, `TURNSTILE_SECRET_KEY`, `BETTER_AUTH_SECRET` e `GOOGLE_CLIENT_SECRET`. Variáveis
+públicas em `wrangler.toml` (`[vars]`) e `.env.production`.
+
+**Falta:**
+- Testar no navegador: login com o Google, categorização de uma fatura real (Turnstile) e as telas
+  logadas. O teste automático só cobre o que dispensa login e navegador.
+- Apagar o **Worker** `spybank` criado por engano no painel (Workers & Pages), que tenta buildar a cada push.
+- Passar o app do Google de "Em teste" para "Em produção" (hoje só entram os e-mails de teste).
+- Preencher `EMAIL_CONTATO` (página de privacidade) e, depois, domínio e nome definitivos.
+- Sem rate limit do WAF enquanto estiver no `pages.dev` (ver seção 1).
+
+**Como atualizar um segredo:** `npx wrangler pages secret put NOME --project-name spybank` e depois
+fazer um novo deploy (segredos só valem para deploys novos).
+
+**Autenticação do `wrangler`:** token de API em `.env` (ignorado pelo Git); segredos de produção em
+`.env.producao` (ignorado pelo Git).
+
 ## Visão geral
 
 ```
