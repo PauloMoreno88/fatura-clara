@@ -34,7 +34,7 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
   if (!fatura) return responderJson(404, { erro: 'nao-encontrada' });
 
   const { results } = await env.DB.prepare(
-    `SELECT "id","descricao","valorCentavos","data","categoria","origem","parcelaAtual","parcelaTotal"
+    `SELECT "id","descricao","valorCentavos","data","categoria","origem","banco","parcelaAtual","parcelaTotal"
        FROM "transacao" WHERE "faturaId" = ? AND "userId" = ?`
   )
     .bind(fatura.id, usuarioId)
@@ -45,6 +45,7 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
       data: string | null;
       categoria: string;
       origem: string;
+      banco: string | null;
       parcelaAtual: number | null;
       parcelaTotal: number | null;
     }>();
@@ -56,6 +57,7 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
     ...(t.data ? { data: t.data } : {}),
     categoria: t.categoria,
     origem: t.origem,
+    ...(t.banco ? { banco: t.banco } : {}),
     ...(t.parcelaAtual && t.parcelaTotal
       ? { parcelamento: { parcelaAtual: t.parcelaAtual, parcelaTotal: t.parcelaTotal } }
       : {}),

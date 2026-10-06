@@ -3,7 +3,9 @@ import Box from '@mui/material/Box';
 import { identidadeDoBanco } from '../lib/cores';
 
 /** Etiqueta com o banco de origem do gasto, na cor de referência do banco. */
-export function TagBanco({ banco }: { banco: string | undefined }) {
+export function TagBanco({ banco, avulso = false }: { banco: string | undefined; avulso?: boolean }) {
+  // Fatura antiga, de antes do app registrar o banco: sem tag, em vez de uma tag errada.
+  if (!banco && !avulso) return null;
   const { fundo, texto, curto } = identidadeDoBanco(banco);
   return (
     <Box

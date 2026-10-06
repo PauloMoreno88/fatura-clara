@@ -63,6 +63,14 @@ describe('faturaEntradaSchema', () => {
     );
   });
 
+  test('aceita o banco de origem (opcional) e rejeita nome vazio ou enorme', () => {
+    const base = { competencia: '2026-07' };
+    assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [transacao({ banco: 'Nubank' })] }).success, true);
+    assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [transacao()] }).success, true);
+    assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [transacao({ banco: '' })] }).success, false);
+    assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [transacao({ banco: 'x'.repeat(41) })] }).success, false);
+  });
+
   test('aceita estorno com valor negativo', () => {
     const r = faturaEntradaSchema.safeParse({
       competencia: '2026-09',

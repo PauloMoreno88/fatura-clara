@@ -18,10 +18,10 @@ interface Contexto {
   env: EnvAuth;
 }
 
-// SQLite/D1 aceita no máximo 100 parâmetros por comando; com 10 colunas por
-// linha, são 10 transações por INSERT.
-const LINHAS_POR_INSERT = 10;
-const COLUNAS_TRANSACAO = 10;
+// SQLite/D1 aceita no máximo 100 parâmetros por comando; com 11 colunas por
+// linha, são 9 transações por INSERT (99 parâmetros).
+const LINHAS_POR_INSERT = 9;
+const COLUNAS_TRANSACAO = 11;
 
 export const onRequestGet = async ({ request, env }: Contexto): Promise<Response> => {
   const usuarioId = await obterUsuarioId(request, env);
@@ -109,6 +109,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       t.data ?? null,
       t.categoria,
       t.origem,
+      t.banco ?? null,
       t.parcelamento?.parcelaAtual ?? null,
       t.parcelamento?.parcelaTotal ?? null,
     ]);
@@ -116,7 +117,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       db
         .prepare(
           `INSERT INTO "transacao"
-             ("id","faturaId","userId","descricao","valorCentavos","data","categoria","origem","parcelaAtual","parcelaTotal")
+             ("id","faturaId","userId","descricao","valorCentavos","data","categoria","origem","banco","parcelaAtual","parcelaTotal")
            VALUES ${marcadores}`
         )
         .bind(...valores)

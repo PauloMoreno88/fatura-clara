@@ -226,4 +226,13 @@ describe('banco de origem', () => {
     ]);
     assert.equal(ag.porBanco[0].fracao, 0.6);
   });
+
+  test('fatura guardada antes de registrarmos o banco vira "Banco não informado"', () => {
+    const transacoes = [
+      { id: '1', descricao: 'A', valor: 80, categoria: 'Outros', origem: 'fatura' },
+      { id: '2', descricao: 'B', valor: 20, categoria: 'Outros', origem: 'manual' },
+    ];
+    const ag = calcularAgregados({ totalGasto: 100, transacoes, ganhos: [] });
+    assert.deepEqual(ag.porBanco.map((b) => b.banco), ['Banco não informado', 'Manuais e fixas']);
+  });
 });

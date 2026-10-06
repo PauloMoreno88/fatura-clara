@@ -33,9 +33,13 @@ const IDENTIDADES_BANCO: Record<string, IdentidadeDoBanco> = {
 
 /** Lançamentos sem banco (gastos manuais e despesas fixas). */
 export const BANCO_AVULSO = 'Manuais e fixas';
+/** Gastos de faturas guardadas antes de o app registrar o banco. */
+export const BANCO_NAO_INFORMADO = 'Banco não informado';
+
 const IDENTIDADE_AVULSA: IdentidadeDoBanco = { fundo: '#C9D1D3', texto: '#243030', curto: BANCO_AVULSO };
 
 export function identidadeDoBanco(banco: string | undefined): IdentidadeDoBanco {
   if (!banco) return IDENTIDADE_AVULSA;
+  if (banco === BANCO_NAO_INFORMADO) return { ...IDENTIDADE_AVULSA, curto: banco };
   return IDENTIDADES_BANCO[banco] ?? { fundo: '#5B6670', texto: '#FFFFFF', curto: banco };
 }

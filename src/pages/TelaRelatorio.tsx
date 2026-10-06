@@ -879,6 +879,7 @@ function LinhaTransacao({
   onRemover: (id: string) => void;
 }) {
   const diaMes = formatarDiaMes(transacao.data);
+  const avulso = transacao.origem === 'manual' || transacao.origem === 'fixa';
   return (
     <Box
       data-linha-transacao
@@ -981,7 +982,7 @@ function LinhaTransacao({
         </DicaDoGasto>
         {/* Computador: a tag acompanha o nome, na mesma linha. No celular ela vai para a segunda linha. */}
         <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0 }}>
-          <TagBanco banco={transacao.banco} />
+          <TagBanco banco={transacao.banco} avulso={avulso} />
         </Box>
       </Box>
       {/* No celular estes itens formam a segunda linha; no computador cada um ocupa a sua coluna. */}
@@ -997,7 +998,7 @@ function LinhaTransacao({
         }}
       >
         <Box sx={{ display: { md: 'none' }, minWidth: 0 }}>
-          <TagBanco banco={transacao.banco} />
+          <TagBanco banco={transacao.banco} avulso={avulso} />
         </Box>
         <Box sx={{ gridArea: { md: 'cat' }, minWidth: 0 }}>
           {transacao.origem === 'fixa' ? (

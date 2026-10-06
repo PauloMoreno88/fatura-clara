@@ -25,7 +25,7 @@ export const onRequestGet = async ({
       .bind(usuarioId)
       .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; criadoEm: string; atualizadoEm: string }>(),
     db
-      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","parcelaAtual","parcelaTotal" FROM "transacao" WHERE "userId" = ?`)
+      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","parcelaAtual","parcelaTotal" FROM "transacao" WHERE "userId" = ?`)
       .bind(usuarioId)
       .all<{
         faturaId: string;
@@ -34,6 +34,7 @@ export const onRequestGet = async ({
         data: string | null;
         categoria: string;
         origem: string;
+        banco: string | null;
         parcelaAtual: number | null;
         parcelaTotal: number | null;
       }>(),
@@ -67,6 +68,7 @@ export const onRequestGet = async ({
             data: t.data,
             categoria: t.categoria,
             origem: t.origem,
+            banco: t.banco,
             parcela: t.parcelaAtual && t.parcelaTotal ? `${t.parcelaAtual}/${t.parcelaTotal}` : null,
           })),
       };

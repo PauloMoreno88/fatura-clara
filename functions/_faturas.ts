@@ -21,6 +21,7 @@ const transacaoSchema = z.object({
   data: z.string().max(10).optional(),
   categoria: z.enum(CATEGORIAS),
   origem: z.enum(['fatura', 'manual', 'estorno']),
+  banco: z.string().trim().min(1).max(40).optional(),
   parcelamento: z
     .object({
       parcelaAtual: z.number().int().min(1).max(999),

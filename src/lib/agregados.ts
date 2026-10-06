@@ -1,4 +1,4 @@
-import { BANCO_AVULSO } from './cores';
+import { BANCO_AVULSO, BANCO_NAO_INFORMADO } from './cores';
 import type { Categoria, Relatorio, Transacao } from '../types';
 
 /**
@@ -78,7 +78,7 @@ export function calcularAgregados(relatorio: Relatorio): Agregados {
 export function agruparPorBanco(transacoes: Transacao[], totalGasto: number): BancoAgregado[] {
   const mapa = new Map<string, { total: number; quantidade: number }>();
   for (const t of transacoes) {
-    const chave = t.banco ?? BANCO_AVULSO;
+    const chave = t.banco ?? (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO);
     const atual = mapa.get(chave) ?? { total: 0, quantidade: 0 };
     atual.total += t.valor;
     atual.quantidade += 1;
