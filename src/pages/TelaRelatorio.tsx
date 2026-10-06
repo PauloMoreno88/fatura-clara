@@ -664,7 +664,7 @@ function CategoriaAcordeao({
         borderBottom: '1px solid',
         borderColor: '#F0F2F3',
         '&:before': { display: 'none' },
-        '& .MuiAccordionSummary-root': { px: 3, transition: 'background-color 150ms', '&:hover': { bgcolor: cores.papel } },
+        '& .MuiAccordionSummary-root': { px: { xs: 2, sm: 3 }, transition: 'background-color 150ms', '&:hover': { bgcolor: cores.papel } },
       }}
     >
       <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: '#B9C0C4', fontSize: 20 }} />}>
@@ -704,7 +704,7 @@ function CategoriaAcordeao({
           </Typography>
         </Box>
       </AccordionSummary>
-      <AccordionDetails sx={{ p: 0, pl: '49px', pr: 3, pb: 1 }}>
+      <AccordionDetails sx={{ p: 0, pl: { xs: 2, sm: '49px' }, pr: { xs: 2, sm: 3 }, pb: 1 }}>
         <Stack divider={<Divider />}>
           {transacoes.map((tx) => (
             <LinhaTransacao key={tx.id} transacao={tx} onRecategorizar={onRecategorizar} onRemover={onRemover} />
@@ -727,19 +727,44 @@ function LinhaTransacao({
   const diaMes = formatarDiaMes(transacao.data);
   return (
     <Box
+      data-linha-transacao
       sx={{
-        display: 'flex',
+        display: 'grid',
         alignItems: 'center',
-        gap: 1.75,
-        py: 1.25,
         minWidth: 0,
+        py: 1.25,
+        // Celular: duas linhas (data, nome e valor em cima; categoria, parcela e remover embaixo).
+        // Telas maiores: tudo numa linha só.
+        columnGap: { xs: 1.5, sm: 1.75 },
+        rowGap: 0.75,
+        gridTemplateColumns: { xs: '40px minmax(0,1fr) auto', sm: '44px minmax(0,1fr) 150px 48px 96px 28px' },
+        gridTemplateAreas: {
+          xs: '"data desc valor" ". extra extra"',
+          sm: '"data desc cat parc valor rem"',
+        },
       }}
     >
       {/* Data sempre renderizada para manter alinhamento consistente */}
-      <Typography sx={{ ...dinheiro, fontSize: 12.5, fontWeight: 400, color: 'text.secondary', width: 44, flexShrink: 0 }}>
+      <Typography sx={{ ...dinheiro, fontSize: 12.5, fontWeight: 400, color: 'text.secondary', gridArea: 'data' }}>
         {diaMes}
       </Typography>
-      <Typography sx={{ fontSize: 14, color: '#334040', flex: 1, minWidth: 0, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <Typography
+        data-descricao
+        sx={{
+          gridArea: 'desc',
+          fontSize: 14,
+          color: '#334040',
+          minWidth: 0,
+          fontWeight: 500,
+          lineHeight: 1.35,
+          // Celular: o nome quebra em até 2 linhas em vez de sumir; telas maiores: uma linha com reticências.
+          overflowWrap: 'anywhere',
+          display: '-webkit-box',
+          WebkitBoxOrient: 'vertical',
+          WebkitLineClamp: { xs: 2, sm: 1 },
+          overflow: 'hidden',
+        }}
+      >
         {transacao.descricao}
         {transacao.origem === 'manual' && (
           <Chip size="small" label="manual" sx={{ ml: 1, height: 18, fontSize: 10 }} variant="outlined" />
@@ -759,7 +784,8 @@ function LinhaTransacao({
           />
         )}
       </Typography>
-      <Box sx={{ width: { xs: 'auto', sm: 150 }, minWidth: { xs: 100, sm: 150 }, flexShrink: 0 }}>
+      <Box sx={{ gridArea: 'extra', display: { xs: 'flex', sm: 'contents' }, alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <Box sx={{ gridArea: { sm: 'cat' }, minWidth: 0, flex: { xs: '0 1 auto' } }}>
         {transacao.origem === 'fixa' ? (
           // Vem da regra cadastrada em "Despesas fixas": a categoria se muda lá, não aqui.
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{transacao.categoria}</Typography>
@@ -772,7 +798,7 @@ function LinhaTransacao({
         )}
       </Box>
       {/* Espaço fixo para a parcela: sem ele, o seletor de categoria mudava de lugar linha a linha. */}
-      <Box sx={{ width: { xs: transacao.parcelamento ? 'auto' : 0, sm: 48 }, flexShrink: 0 }}>
+      <Box sx={{ gridArea: { sm: 'parc' }, flexShrink: 0 }}>
         {transacao.parcelamento && (
           <Chip
             size="small"
@@ -782,20 +808,19 @@ function LinhaTransacao({
           />
         )}
       </Box>
-      <Typography sx={{ ...dinheiro, fontSize: 13.5, minWidth: 96, textAlign: 'right', flexShrink: 0, color: transacao.origem === 'estorno' ? '#1A6B3E' : undefined }}>
+      </Box>
+      <Typography sx={{ ...dinheiro, gridArea: 'valor', fontSize: 13.5, textAlign: 'right', whiteSpace: 'nowrap', color: transacao.origem === 'estorno' ? '#1A6B3E' : undefined }}>
         {formatarBrl(transacao.valor)}
       </Typography>
-      {transacao.origem === 'manual' ? (
+      {transacao.origem === 'manual' && (
         <IconButton
           size="small"
           onClick={() => onRemover(transacao.id)}
           aria-label="remover gasto"
-          sx={{ color: 'text.secondary', flexShrink: 0, '@media print': { display: 'none' } }}
+          sx={{ gridArea: 'rem', color: 'text.secondary', justifySelf: 'end', '@media print': { display: 'none' } }}
         >
           <DeleteOutlineIcon fontSize="small" />
         </IconButton>
-      ) : (
-        <Box sx={{ width: 28, flexShrink: 0 }} />
       )}
     </Box>
   );
@@ -810,10 +835,10 @@ function SecaoParcelas({
 }) {
   return (
     <Paper sx={{ mt: 3, overflow: 'hidden' }}>
-      <Box sx={{ px: 3, py: 2.5, borderBottom: '1px solid #EEF0F2', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Box sx={{ px: 3, py: 2.5, borderBottom: '1px solid #EEF0F2', display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
         <CreditCardOutlinedIcon color="primary" />
         <Typography sx={{ fontWeight: 700, fontSize: 16 }}>Parcelamentos</Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="text.secondary" sx={{ flexBasis: { xs: '100%', sm: 'auto' } }}>
           compras que continuam pesando nos próximos meses
         </Typography>
       </Box>
