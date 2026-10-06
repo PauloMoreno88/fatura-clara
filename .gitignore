@@ -27,6 +27,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Valores públicos do build de produção (site key do Turnstile, URL do site): podem ir ao Git.
+!.env.production
 .dev.vars
 
 # Cloudflare / Wrangler

@@ -12,12 +12,12 @@ compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
 
 # Banco D1 (usuários e sessões do login com Google; depois, faturas).
-# Em produção, troque o database_id pelo valor impresso por
-# `npx wrangler d1 create spybank`. Localmente o id é ignorado.
+# O database_id é o do banco de produção (criado com `npx wrangler d1 create spybank`);
+# não é segredo. O desenvolvimento local usa uma cópia local, separada.
 [[d1_databases]]
 binding = "DB"
 database_name = "spybank"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "a020231d-ea54-4dd7-be14-dffd947b65ae"
 migrations_dir = "migrations"
 
 # Variáveis NÃO secretas de produção. Descomente e preencha com a URL final do site.

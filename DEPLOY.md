@@ -75,18 +75,13 @@ Para as próximas mudanças: `git add -A`, **`git status`** (confira que nada se
 
 **4.1 Entrar:** `npx wrangler login` (abre o navegador).
 
-**4.2 Banco D1:**
+**4.2 Banco D1 ✅ (feito em 06/10/2026):** banco `spybank` criado (região ENAM) e as migrações
+`0001` a `0003` aplicadas em produção (`npx wrangler d1 migrations apply spybank --remote`). O
+`database_id` já está no `wrangler.toml`. No desenvolvimento local, rode
+`npx wrangler d1 migrations apply spybank --local` (o banco local é separado do de produção).
 
-```bash
-npx wrangler d1 create spybank
-```
-
-Copie o `database_id` impresso para `wrangler.toml` (bloco `[[d1_databases]]`, no lugar do id
-zerado) e faça commit. Depois crie as tabelas no banco de produção:
-
-```bash
-npx wrangler d1 migrations apply spybank --remote
-```
+> **Autenticação:** o `wrangler` usa um token de API guardado em `.env` (ignorado pelo Git). O login
+> pelo navegador (`wrangler login`) falhou por tempo esgotado neste computador.
 
 **4.3 Projeto Pages:** painel → Workers & Pages → Create → Pages → **Connect to Git** →
 escolha o repositório. Configuração do build:
