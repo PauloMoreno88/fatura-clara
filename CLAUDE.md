@@ -59,6 +59,8 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `src/lib/relatorio.ts` | Monta `Relatorio` + `mesclarRelatorios` (une múltiplas faturas) |
 | `src/lib/agregados.ts` | Cálculos derivados para a tela (totais, por categoria, parcelas) |
 | `src/lib/editarRelatorio.ts` | Funções puras de edição (recategorizar, renda, gasto manual) |
+| `src/lib/simulacao.ts` | Simulação de economia: `aplicarOcultos` tira os gastos ocultados do relatório (só em memória, nunca salvo); totais, gráficos e parcelamentos usam o relatório simulado, a lista mostra tudo (ocultos riscados) |
+| `src/components/TagBanco.tsx`, `GraficoBancos.tsx`, `DicaDoGasto.tsx` | Tag do banco (bolinha na cor da marca, fundo claro), gráfico de gasto por banco e tooltip do gasto. Cores dos bancos em `lib/cores.ts` (`identidadeDoBanco`) |
 | `src/lib/exportarExcel.ts` | Exportação XLSX via SheetJS (lazy) |
 | `functions/api/categorizar.ts` | Cloudflare Pages Function — rota POST |
 | `functions/_categorizacao.ts` | Lógica pura de categorização (validação, prompt, reconciliação) |

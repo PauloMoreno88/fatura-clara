@@ -7,6 +7,8 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -20,6 +22,7 @@ import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
 import TextField from '@mui/material/TextField';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -55,6 +58,7 @@ import { visualmenteOculto } from '../theme/a11y';
 import { comoTransacoes } from '../lib/despesasFixas';
 import { useSession } from '../lib/authCliente';
 import { localDoSeletorDeMes } from '../lib/mesDoRelatorio';
+import { aplicarOcultos, podeOcultar } from '../lib/simulacao';
 import { useDespesasFixas } from '../lib/useDespesasFixas';
 import { useNumeroAnimado } from '../lib/useNumeroAnimado';
 import { cores, dinheiro } from '../theme/theme';
@@ -79,6 +83,8 @@ export function TelaRelatorio({
   const [atual, setAtual] = useState<Relatorio>(relatorio);
   const [ordem, setOrdem] = useState<OrdemTransacao>('valor');
   const [dialogoAberto, setDialogoAberto] = useState(false);
+  // Gastos que a pessoa oculta para simular a economia. Só em memória, nunca salvo.
+  const [ocultos, setOcultos] = useState<ReadonlySet<string>>(new Set());
   const [rendaTexto, setRendaTexto] = useState('');
   const [erroRenda, setErroRenda] = useState<string | undefined>();
 
@@ -116,11 +122,27 @@ export function TelaRelatorio({
     [atual, incluirFixas, fixasDoMes, totalFixas]
   );
 
-  const agregados = useMemo(() => calcularAgregados(exibido), [exibido]);
+  // A lista mostra todos os gastos (os ocultos ficam riscados); totais e gráficos usam só os que sobram.
+  const agregadosCompletos = useMemo(() => calcularAgregados(exibido), [exibido]);
+  const {
+    simulado,
+    economia,
+    quantidade: qtdOcultos,
+  } = useMemo(() => aplicarOcultos(exibido, ocultos), [exibido, ocultos]);
+  const agregados = useMemo(() => calcularAgregados(simulado), [simulado]);
+  const fracaoEconomia = exibido.totalGasto > 0 ? economia / exibido.totalGasto : 0;
   // Os números contam até o valor ao abrir e voltam a contar quando algo muda (ex.: ligar as despesas fixas).
   const totalAnimado = useNumeroAnimado(agregados.totalGasto);
   const maiorAnimado = useNumeroAnimado(agregados.maiorCategoria?.total ?? 0);
   const competencia = formatarCompetencia(agregados.competencia);
+
+  function alternarOculto(id: string) {
+    setOcultos((atual) => {
+      const novo = new Set(atual);
+      if (!novo.delete(id)) novo.add(id);
+      return novo;
+    });
+  }
 
   function aoMudarRenda(texto: string) {
     setRendaTexto(texto);
@@ -224,6 +246,16 @@ export function TelaRelatorio({
               >
                 {formatarBrl(totalAnimado)}
               </Typography>
+              {qtdOcultos > 0 && (
+                <Typography
+                  sx={{ fontSize: 13, mt: 0.75, color: '#1A6B3E', fontWeight: 600 }}
+                >
+                  <Box component="span" sx={{ ...dinheiro, fontSize: 13 }}>
+                    − {formatarBrl(economia)}
+                  </Box>{' '}
+                  de economia simulada
+                </Typography>
+              )}
             </Box>
 
             <Divider
@@ -532,9 +564,21 @@ export function TelaRelatorio({
                   flexWrap: 'wrap',
                 }}
               >
-                <Typography sx={{ fontWeight: 700, fontSize: 16 }}>
-                  Onde você gastou
-                </Typography>
+                <Box>
+                  <Typography sx={{ fontWeight: 700, fontSize: 16 }}>
+                    Onde você gastou
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: 12.5,
+                      color: 'text.secondary',
+                      mt: 0.25,
+                      '@media print': { display: 'none' },
+                    }}
+                  >
+                    Toque no olho de um gasto para ver quanto você economizaria sem ele.
+                  </Typography>
+                </Box>
                 <Box sx={{ flex: 1 }} />
                 <Button
                   size="small"
@@ -582,14 +626,16 @@ export function TelaRelatorio({
 
               {/* Acordeões */}
               <Box>
-                {agregados.porCategoria.map((grupo) => (
+                {agregadosCompletos.porCategoria.map((grupo) => (
                   <CategoriaAcordeao
                     key={grupo.categoria}
                     grupo={grupo}
                     totalGasto={agregados.totalGasto}
+                    ocultos={ocultos}
+                    onAlternarOculto={alternarOculto}
                     ordem={ordem}
                     abertoPorPadrao={telaGrande}
-                    indice={agregados.porCategoria.indexOf(grupo)}
+                    indice={agregadosCompletos.porCategoria.indexOf(grupo)}
                     onRecategorizar={(id, cat) =>
                       setAtual((r) => recategorizar(r, id, cat))
                     }
@@ -637,6 +683,60 @@ export function TelaRelatorio({
           </Stack>
         </Stack>
       </Container>
+
+      {/* Economia simulada: fica à vista enquanto a pessoa percorre a lista. */}
+      {qtdOcultos > 0 && (
+        <Box
+          role="status"
+          sx={{
+            position: 'fixed',
+            left: 0,
+            right: 0,
+            mx: 'auto',
+            width: 'fit-content',
+            bottom: { xs: 84, sm: 24 },
+            zIndex: (t) => t.zIndex.appBar + 1,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            maxWidth: 'calc(100vw - 24px)',
+            boxSizing: 'border-box',
+            pl: 2,
+            pr: 0.75,
+            py: 0.75,
+            borderRadius: '999px',
+            bgcolor: cores.tinta,
+            color: '#fff',
+            boxShadow: '0 10px 30px rgba(20,32,36,.3)',
+            '@media print': { display: 'none' },
+          }}
+        >
+          <VisibilityOffOutlinedIcon sx={{ fontSize: 18, opacity: 0.8, flexShrink: 0 }} />
+          <Typography sx={{ fontSize: 13.5, lineHeight: 1.25 }}>
+            Sem {qtdOcultos === 1 ? 'esse gasto' : `esses ${qtdOcultos} gastos`}, você
+            economiza{' '}
+            <Box component="span" sx={{ ...dinheiro, fontSize: 14, color: '#FFE27A' }}>
+              {formatarBrl(economia)}
+            </Box>{' '}
+            <Box component="span" sx={{ opacity: 0.75 }}>
+              ({formatarPorcentagem(fracaoEconomia)})
+            </Box>
+          </Typography>
+          <Button
+            size="small"
+            onClick={() => setOcultos(new Set())}
+            sx={{
+              color: '#fff',
+              fontWeight: 600,
+              borderRadius: '999px',
+              flexShrink: 0,
+              '&:hover': { bgcolor: 'rgba(255,255,255,.12)' },
+            }}
+          >
+            Limpar
+          </Button>
+        </Box>
+      )}
 
       {/* Barra fixa no celular */}
       <Paper
@@ -716,6 +816,8 @@ function ResumoRendaInline({ agregados }: { agregados: Agregados }) {
 function CategoriaAcordeao({
   grupo,
   totalGasto,
+  ocultos,
+  onAlternarOculto,
   ordem,
   abertoPorPadrao,
   indice,
@@ -724,7 +826,10 @@ function CategoriaAcordeao({
 }: {
   indice: number;
   grupo: CategoriaAgregada;
+  /** Total da fatura já sem os gastos ocultos (base das porcentagens). */
   totalGasto: number;
+  ocultos: ReadonlySet<string>;
+  onAlternarOculto: (id: string) => void;
   ordem: OrdemTransacao;
   abertoPorPadrao: boolean;
   onRecategorizar: (id: string, cat: Categoria) => void;
@@ -737,8 +842,15 @@ function CategoriaAcordeao({
     [grupo.transacoes, ordem]
   );
   const cor = CORES_CATEGORIA[grupo.categoria] ?? '#8A8F98';
-  const barW =
-    totalGasto > 0 ? `${((grupo.total / totalGasto) * 100).toFixed(1)}%` : '0%';
+  // O que sobra da categoria depois de ocultar gastos.
+  const ocultosDaCategoria = grupo.transacoes.filter(
+    (t) => ocultos.has(t.id) && podeOcultar(t)
+  );
+  const restante =
+    grupo.total - ocultosDaCategoria.reduce((soma, t) => soma + t.valor, 0);
+  const fracaoRestante = totalGasto > 0 ? restante / totalGasto : 0;
+  const tudoOculto = ocultosDaCategoria.length === grupo.transacoes.length;
+  const barW = totalGasto > 0 ? `${(fracaoRestante * 100).toFixed(1)}%` : '0%';
 
   return (
     <Accordion
@@ -793,9 +905,18 @@ function CategoriaAcordeao({
             >
               {grupo.categoria}
             </Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25, whiteSpace: 'nowrap' }}>
+            <Typography
+              sx={{
+                fontSize: 12,
+                color: 'text.secondary',
+                mt: 0.25,
+                whiteSpace: 'nowrap',
+              }}
+            >
               {grupo.transacoes.length}{' '}
               {grupo.transacoes.length === 1 ? 'transação' : 'transações'}
+              {ocultosDaCategoria.length > 0 &&
+                ` · ${ocultosDaCategoria.length} ${ocultosDaCategoria.length === 1 ? 'oculta' : 'ocultas'}`}
             </Typography>
           </Box>
           {/* Mini bar — só desktop */}
@@ -832,9 +953,10 @@ function CategoriaAcordeao({
               minWidth: { xs: 92, sm: 108 },
               textAlign: 'right',
               flexShrink: 0,
+              opacity: tudoOculto ? 0.45 : 1,
             }}
           >
-            {formatarBrl(grupo.total)}
+            {formatarBrl(restante)}
           </Typography>
           <Typography
             sx={{
@@ -847,7 +969,7 @@ function CategoriaAcordeao({
               flexShrink: 0,
             }}
           >
-            {formatarPorcentagem(grupo.fracao)}
+            {formatarPorcentagem(fracaoRestante)}
           </Typography>
         </Box>
       </AccordionSummary>
@@ -859,6 +981,8 @@ function CategoriaAcordeao({
             <LinhaTransacao
               key={tx.id}
               transacao={tx}
+              oculto={ocultos.has(tx.id)}
+              onAlternarOculto={onAlternarOculto}
               onRecategorizar={onRecategorizar}
               onRemover={onRemover}
             />
@@ -871,18 +995,24 @@ function CategoriaAcordeao({
 
 function LinhaTransacao({
   transacao,
+  oculto,
+  onAlternarOculto,
   onRecategorizar,
   onRemover,
 }: {
   transacao: Transacao;
+  oculto: boolean;
+  onAlternarOculto: (id: string) => void;
   onRecategorizar: (id: string, cat: Categoria) => void;
   onRemover: (id: string) => void;
 }) {
   const diaMes = formatarDiaMes(transacao.data);
   const avulso = transacao.origem === 'manual' || transacao.origem === 'fixa';
+  const ocultavel = podeOcultar(transacao);
   return (
     <Box
       data-linha-transacao
+      data-oculto={oculto || undefined}
       sx={{
         display: 'grid',
         alignItems: 'center',
@@ -893,12 +1023,12 @@ function LinhaTransacao({
         columnGap: { xs: 1.5, md: 1.75 },
         rowGap: 0.75,
         gridTemplateColumns: {
-          xs: '40px minmax(0,1fr) auto',
-          md: '44px minmax(0,1fr) 150px 48px 100px 28px',
+          xs: '40px minmax(0,1fr) auto 32px',
+          md: '44px minmax(0,1fr) 150px 48px 100px 32px 28px',
         },
         gridTemplateAreas: {
-          xs: '"data desc valor" ". extra extra"',
-          md: '"data desc cat parc valor rem"',
+          xs: '"data desc valor olho" ". extra extra extra"',
+          md: '"data desc cat parc valor olho rem"',
         },
       }}
     >
@@ -910,6 +1040,7 @@ function LinhaTransacao({
           fontWeight: 400,
           color: 'text.secondary',
           gridArea: 'data',
+          opacity: oculto ? 0.55 : 1,
         }}
       >
         {diaMes}
@@ -929,7 +1060,8 @@ function LinhaTransacao({
             sx={{
               flex: '0 1 auto',
               fontSize: 14,
-              color: '#334040',
+              color: oculto ? 'text.secondary' : '#334040',
+              textDecoration: oculto ? 'line-through' : 'none',
               minWidth: 0,
               fontWeight: 500,
               lineHeight: 1.35,
@@ -981,7 +1113,13 @@ function LinhaTransacao({
           </Typography>
         </DicaDoGasto>
         {/* Computador: a tag acompanha o nome, na mesma linha. No celular ela vai para a segunda linha. */}
-        <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0 }}>
+        <Box
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            flexShrink: 0,
+            opacity: oculto ? 0.55 : 1,
+          }}
+        >
           <TagBanco banco={transacao.banco} avulso={avulso} />
         </Box>
       </Box>
@@ -1049,11 +1187,52 @@ function LinhaTransacao({
           fontSize: 13.5,
           textAlign: 'right',
           whiteSpace: 'nowrap',
-          color: transacao.origem === 'estorno' ? '#1A6B3E' : undefined,
+          color:
+            transacao.origem === 'estorno'
+              ? '#1A6B3E'
+              : oculto
+                ? 'text.secondary'
+                : undefined,
+          textDecoration: oculto ? 'line-through' : 'none',
         }}
       >
         {formatarBrl(transacao.valor)}
       </Typography>
+      {ocultavel ? (
+        <Tooltip
+          title={
+            oculto
+              ? 'Voltar a contar este gasto'
+              : 'Ocultar para ver quanto você economizaria'
+          }
+          enterDelay={400}
+          enterTouchDelay={700}
+        >
+          <IconButton
+            size="small"
+            data-olho
+            onClick={() => onAlternarOculto(transacao.id)}
+            aria-pressed={oculto}
+            aria-label={`${oculto ? 'Voltar a contar' : 'Ocultar'} ${transacao.descricao} na simulação de economia`}
+            sx={{
+              gridArea: 'olho',
+              justifySelf: 'end',
+              color: oculto ? 'primary.main' : '#9AA4A8',
+              bgcolor: oculto ? '#E6F2F0' : 'transparent',
+              '&:hover': { color: 'primary.main', bgcolor: '#E6F2F0' },
+              '@media print': { display: 'none' },
+            }}
+          >
+            {oculto ? (
+              <VisibilityOffOutlinedIcon fontSize="small" />
+            ) : (
+              <VisibilityOutlinedIcon fontSize="small" />
+            )}
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Box sx={{ gridArea: 'olho' }} />
+      )}
     </Box>
   );
 }

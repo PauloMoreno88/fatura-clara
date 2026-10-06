@@ -16,19 +16,21 @@ export const CORES_CATEGORIA: Record<Categoria, string> = {
   Outros: '#8A8F98',
 };
 
-/** Identidade visual de cada banco: cor de referência da marca, cor do texto sobre ela e nome curto. */
+/**
+ * Identidade visual de cada banco: `fundo` é a cor de referência da marca (gráfico e bolinha da tag),
+ * `tinta` é uma versão escura dela para o texto da tag, e `curto` é o nome que cabe na tag.
+ */
 export interface IdentidadeDoBanco {
   fundo: string;
-  texto: string;
+  tinta: string;
   curto: string;
 }
 
 const IDENTIDADES_BANCO: Record<string, IdentidadeDoBanco> = {
-  Nubank: { fundo: '#820AD1', texto: '#FFFFFF', curto: 'Nubank' },
-  'C6 Bank': { fundo: '#242424', texto: '#FFFFFF', curto: 'C6 Bank' },
-  // Laranja do Itaú: o texto escuro garante contraste (branco sobre ele ficaria abaixo de 4,5:1).
-  'Itaú Pão de Açúcar': { fundo: '#EC7000', texto: '#1A1208', curto: 'Itaú' },
-  'Mercado Pago': { fundo: '#00A7E8', texto: '#06293B', curto: 'Mercado Pago' },
+  Nubank: { fundo: '#820AD1', tinta: '#5B1294', curto: 'Nubank' },
+  'C6 Bank': { fundo: '#242424', tinta: '#2E2E2E', curto: 'C6 Bank' },
+  'Itaú Pão de Açúcar': { fundo: '#EC7000', tinta: '#8F4400', curto: 'Itaú' },
+  'Mercado Pago': { fundo: '#00A7E8', tinta: '#00587E', curto: 'Mercado Pago' },
 };
 
 /** Lançamentos sem banco (gastos manuais e despesas fixas). */
@@ -36,10 +38,10 @@ export const BANCO_AVULSO = 'Manuais e fixas';
 /** Gastos de faturas guardadas antes de o app registrar o banco. */
 export const BANCO_NAO_INFORMADO = 'Banco não informado';
 
-const IDENTIDADE_AVULSA: IdentidadeDoBanco = { fundo: '#C9D1D3', texto: '#243030', curto: BANCO_AVULSO };
+const IDENTIDADE_AVULSA: IdentidadeDoBanco = { fundo: '#A9B4B6', tinta: '#4A5757', curto: BANCO_AVULSO };
 
 export function identidadeDoBanco(banco: string | undefined): IdentidadeDoBanco {
   if (!banco) return IDENTIDADE_AVULSA;
   if (banco === BANCO_NAO_INFORMADO) return { ...IDENTIDADE_AVULSA, curto: banco };
-  return IDENTIDADES_BANCO[banco] ?? { fundo: '#5B6670', texto: '#FFFFFF', curto: banco };
+  return IDENTIDADES_BANCO[banco] ?? { fundo: '#5B6670', tinta: '#3E4851', curto: banco };
 }
