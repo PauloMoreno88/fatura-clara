@@ -20,14 +20,13 @@ database_name = "spybank"
 database_id = "a020231d-ea54-4dd7-be14-dffd947b65ae"
 migrations_dir = "migrations"
 
-# Variáveis NÃO secretas de produção. Descomente e preencha com a URL final do site.
-# Os SEGREDOS (GEMINI_API_KEY, TURNSTILE_SECRET_KEY, BETTER_AUTH_SECRET, GOOGLE_CLIENT_SECRET)
-# nunca entram aqui: use `npx wrangler pages secret put NOME --project-name spybank`.
-# Ver DEPLOY.md.
-#
-# [vars]
-# ALLOWED_ORIGIN = "https://SEU-SITE"
-# BETTER_AUTH_URL = "https://SEU-SITE"
-# GOOGLE_CLIENT_ID = "COLE-AQUI"
-# MAX_TRANSACOES = "300"
-# MAX_CHARS_ENTRADA = "40000"
+# Variáveis NÃO secretas de produção (os segredos ficam na Cloudflare: GEMINI_API_KEY,
+# TURNSTILE_SECRET_KEY, BETTER_AUTH_SECRET e GOOGLE_CLIENT_SECRET, enviados com
+# `npx wrangler pages secret put NOME --project-name spybank`). Ver DEPLOY.md.
+# Em desenvolvimento local, o `.dev.vars` tem prioridade sobre estes valores.
+[vars]
+ALLOWED_ORIGIN = "https://spybank.pages.dev"
+BETTER_AUTH_URL = "https://spybank.pages.dev"
+GOOGLE_CLIENT_ID = "64521869714-5nr79a7gfha9e3rrsnmv21e4fe89mdik.apps.googleusercontent.com"
+MAX_TRANSACOES = "300"
+MAX_CHARS_ENTRADA = "40000"
