@@ -4,7 +4,7 @@
  */
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 
@@ -153,5 +153,29 @@ describe('Mercado Pago PDF', () => {
 
   test('extrai transações (gastos)', () => {
     assert.ok(analise.extracao.transacoes.length > 0, 'deveria ter gastos');
+  });
+});
+
+// ─── Mercado Pago PDF: fatura já paga ──────────────────────────────────────────
+// Esta forma não trazia o nome do banco nas 30 primeiras linhas e não era reconhecida.
+// O arquivo é uma fatura real (contém dado pessoal): fica só no computador, em faturasPadrao/
+// (ignorada pelo Git). Sem o arquivo, o teste é pulado.
+describe('Mercado Pago PDF (fatura já paga)', { skip: !existsSync(faturas('mercado pago.pdf')) }, () => {
+  let analise;
+  before(async () => {
+    analise = await analisarFatura(lerArquivo('mercado pago.pdf', 'application/pdf'));
+  });
+
+  test('reconhecido como Mercado Pago', () => {
+    assert.equal(analise.extracao.banco, 'Mercado Pago');
+  });
+
+  test('extrai os gastos e separa os pagamentos da fatura', () => {
+    assert.ok(analise.extracao.transacoes.length > 0, 'deveria ter gastos');
+    assert.ok(analise.extracao.creditos.length > 0, 'deveria separar os pagamentos');
+  });
+
+  test('detecta o mês de referência pelo vencimento', () => {
+    assert.match(analise.extracao.competencia, /^\d{4}-\d{2}$/);
   });
 });

@@ -101,14 +101,34 @@ function validarParcela(
 }
 
 function detectarMercadoPago(linhas: string[]): boolean {
-  const amostra = linhas.slice(0, 30).map(normalizar).join(' ');
-  return MARCADORES.some((m) => amostra.includes(m));
+  const normalizadas = linhas.map(normalizar);
+
+  // Fatura com saldo a pagar: o nome aparece logo no começo ("Pague sua fatura pelo app Mercado Pago").
+  const amostra = normalizadas.slice(0, 30).join(' ');
+  if (MARCADORES.some((m) => amostra.includes(m))) return true;
+
+  // Fatura já paga ou sem saldo ("Você não tem gastos pendentes"): esse bloco some, e o nome só
+  // aparece nos textos legais, bem abaixo. Então aceitamos o documento inteiro, mas só se ele
+  // trouxer a estrutura própria da fatura do Mercado Pago. A estrutura evita confundir com outro
+  // documento que apenas cite o nome (por exemplo, o extrato de outro banco com uma compra lá).
+  const mencionaAMarca = normalizadas.some((l) => MARCADORES.some((m) => l.includes(m)));
+  const temDetalhesDeConsumo = normalizadas.some((l) => l === 'detalhes de consumo');
+  const temCabecalhoDaTabela = normalizadas.some((l) => l === 'data movimentacoes valor em r$');
+  return mencionaAMarca && temDetalhesDeConsumo && temCabecalhoDaTabela;
 }
 
 function detectarCompetencia(linhas: string[]): string | undefined {
   for (const linha of linhas) {
     // "Vence em 10/09/2026" — procura só a linha de vencimento explícita.
     const m = /vence\s*(?:em)?\s*(\d{2})\/(\d{2})\/(\d{4})/i.exec(linha);
+    if (m) return `${m[3]}-${m[2]}`;
+  }
+
+  // "Vencimento: 13/10/2026" (repetido no topo de cada página). No PDF o "Vence em" do resumo vem
+  // numa linha e a data na seguinte, então o padrão acima não pega; a fatura "de outubro" vence em
+  // outubro, e é esse o mês de referência.
+  for (const linha of linhas) {
+    const m = /^vencimento:?\s*(\d{2})\/(\d{2})\/(\d{4})\b/i.exec(linha.trim());
     if (m) return `${m[3]}-${m[2]}`;
   }
   return undefined;
