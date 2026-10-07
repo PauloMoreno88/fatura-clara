@@ -49,6 +49,54 @@ export const faturaEntradaSchema = z.object({
 
 export type FaturaEntrada = z.infer<typeof faturaEntradaSchema>;
 
+/** O D1 aceita no máximo 100 parâmetros por comando. */
+export const LIMITE_DE_PARAMETROS_D1 = 100;
+
+/** Colunas da tabela "transacao" no INSERT, na ordem de `valoresDaTransacao`. */
+export const COLUNAS_TRANSACAO = [
+  'id',
+  'faturaId',
+  'userId',
+  'descricao',
+  'valorCentavos',
+  'data',
+  'categoria',
+  'origem',
+  'banco',
+  'cobrarDe',
+  'parcelaAtual',
+  'parcelaTotal',
+  'pago',
+] as const;
+
+/**
+ * Quantas transações cabem num INSERT sem passar do limite de parâmetros. Calculado das
+ * colunas: ao criar uma coluna, o lote diminui sozinho (13 colunas: 7 linhas, 91 parâmetros).
+ */
+export const LINHAS_POR_INSERT = Math.floor(LIMITE_DE_PARAMETROS_D1 / COLUNAS_TRANSACAO.length);
+
+/** Valores de uma transação para o INSERT, na ordem de `COLUNAS_TRANSACAO`. */
+export function valoresDaTransacao(
+  t: FaturaEntrada['transacoes'][number],
+  ids: { id: string; faturaId: string; usuarioId: string }
+): (string | number | null)[] {
+  return [
+    ids.id,
+    ids.faturaId,
+    ids.usuarioId,
+    t.descricao,
+    paraCentavos(t.valor),
+    t.data ?? null,
+    t.categoria,
+    t.origem,
+    t.banco ?? null,
+    t.cobrarDe ?? null,
+    t.parcelamento?.parcelaAtual ?? null,
+    t.parcelamento?.parcelaTotal ?? null,
+    t.origem === 'manual' && t.pago ? 1 : 0,
+  ];
+}
+
 export function paraCentavos(valor: number): number {
   return Math.round(valor * 100);
 }

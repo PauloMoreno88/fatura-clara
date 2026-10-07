@@ -2,10 +2,14 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  COLUNAS_TRANSACAO,
+  LIMITE_DE_PARAMETROS_D1,
+  LINHAS_POR_INSERT,
   faturaEntradaSchema,
   mesValido,
   paraCentavos,
   totalEmCentavos,
+  valoresDaTransacao,
 } from '../functions/_faturas.ts';
 
 const transacao = (extra = {}) => ({
@@ -98,5 +102,31 @@ describe('mesValido', () => {
     assert.equal(mesValido('2026-09'), true);
     assert.equal(mesValido('2026-9'), false);
     assert.equal(mesValido('../etc'), false);
+  });
+});
+
+describe('INSERT de transações em lotes (limite do D1)', () => {
+  // Regressão: com a coluna "pago" eram 8 linhas × 13 colunas = 104 parâmetros, e o D1
+  // de produção recusava o salvamento com 500 (o D1 local não acusa).
+  test('um lote cheio não passa de 100 parâmetros', () => {
+    assert.ok(LINHAS_POR_INSERT * COLUNAS_TRANSACAO.length <= LIMITE_DE_PARAMETROS_D1);
+    assert.ok(LINHAS_POR_INSERT >= 1);
+  });
+
+  test('cada transação gera exatamente um valor por coluna', () => {
+    const valores = valoresDaTransacao(
+      {
+        descricao: 'Aluguel',
+        valor: 1000,
+        categoria: 'Casa/Moradia',
+        origem: 'manual',
+        pago: true,
+        parcelamento: { parcelaAtual: 1, parcelaTotal: 2 },
+      },
+      { id: 'i', faturaId: 'f', usuarioId: 'u' }
+    );
+    assert.equal(valores.length, COLUNAS_TRANSACAO.length);
+    assert.equal(valores[COLUNAS_TRANSACAO.indexOf('pago')], 1);
+    assert.equal(valores[COLUNAS_TRANSACAO.indexOf('valorCentavos')], 100000);
   });
 });
