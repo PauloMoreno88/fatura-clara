@@ -49,6 +49,12 @@ export const faturaEntradaSchema = z.object({
 
 export type FaturaEntrada = z.infer<typeof faturaEntradaSchema>;
 
+/** Mudar o mês de um registro salvo. `substituir` autoriza apagar o que já houver no mês novo. */
+export const moverFaturaSchema = z.object({
+  novoMes: competenciaSchema,
+  substituir: z.boolean().default(false),
+});
+
 /** O D1 aceita no máximo 100 parâmetros por comando. */
 export const LIMITE_DE_PARAMETROS_D1 = 100;
 

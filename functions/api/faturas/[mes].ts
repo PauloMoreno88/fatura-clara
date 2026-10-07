@@ -1,9 +1,11 @@
-import { deCentavos, mesValido } from '../../_faturas';
+import { deCentavos, mesValido, moverFaturaSchema } from '../../_faturas';
+import { mudarMesDaFatura } from '../../_mudarMes';
 import { obterUsuarioId, origemPermitida, responderJson } from '../../_sessao';
 import type { EnvAuth } from '../../_auth';
 
 /**
  *   GET    /api/faturas/2026-09  → relatório completo do mês
+ *   PATCH  /api/faturas/2026-09  → muda o mês do registro ({ novoMes, substituir })
  *   DELETE /api/faturas/2026-09  → apaga o mês
  */
 
@@ -96,6 +98,43 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
     bancosPagos,
     cobrancasRecebidas,
   });
+};
+
+/**
+ * Muda o mês de um registro salvo no mês errado. O histórico guarda um registro por mês: se o
+ * mês novo já tem um, só substitui com `substituir: true` (senão 409 e nada muda).
+ */
+export const onRequestPatch = async ({ request, env, params }: Contexto): Promise<Response> => {
+  if (!origemPermitida(request, env)) return responderJson(403, { erro: 'origem-nao-permitida' });
+
+  const mes = lerMes(params);
+  if (!mes) return responderJson(400, { erro: 'mes-invalido' });
+
+  const usuarioId = await obterUsuarioId(request, env);
+  if (usuarioId === 'config-ausente' || !env.DB) return responderJson(500, { erro: 'config-ausente' });
+  if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
+
+  let corpo: unknown;
+  try {
+    corpo = await request.json();
+  } catch {
+    return responderJson(400, { erro: 'json-invalido' });
+  }
+  const validado = moverFaturaSchema.safeParse(corpo);
+  if (!validado.success) return responderJson(400, { erro: 'entrada-invalida' });
+  const { novoMes, substituir } = validado.data;
+  if (novoMes === mes) return responderJson(400, { erro: 'mesmo-mes' });
+
+  let resultado;
+  try {
+    resultado = await mudarMesDaFatura(env.DB, usuarioId, mes, novoMes, substituir);
+  } catch (erro) {
+    console.error('falha ao mudar o mês:', erro instanceof Error ? erro.name : 'desconhecido');
+    return responderJson(500, { erro: 'falha-ao-salvar' });
+  }
+  if (resultado === 'nao-encontrada') return responderJson(404, { erro: 'nao-encontrada' });
+  if (resultado === 'mes-ocupado') return responderJson(409, { erro: 'mes-ocupado' });
+  return responderJson(200, { competencia: novoMes });
 };
 
 export const onRequestDelete = async ({ request, env, params }: Contexto): Promise<Response> => {

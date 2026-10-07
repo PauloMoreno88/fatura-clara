@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import EditCalendarIcon from '@mui/icons-material/EditCalendarOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreOutlined';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import Alert from '@mui/material/Alert';
@@ -17,6 +18,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import { AreaDaTela } from '../components/AreaDaTela';
+import { DialogoMudarMes } from '../components/DialogoMudarMes';
 import { entrarComGoogle, useSession } from '../lib/authCliente';
 import { formatarBrl, formatarCompetencia, inicialMaiuscula } from '../lib/formato';
 import { resumirMes } from '../lib/despesasFixas';
@@ -43,6 +45,11 @@ export function TelaHistorico({
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState('');
+  // Registro cujo mês está sendo mudado (diálogo aberto).
+  const [mudandoMes, setMudandoMes] = useState<string | null>(null);
+  // Muda para recarregar a lista (depois de mudar um mês, o total e os pagos mudam junto).
+  const [versao, setVersao] = useState(0);
+  const [aviso, setAviso] = useState('');
   // Meses com o resumo aberto.
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
   // O total do mês inclui as despesas fixas, como no relatório e na comparação.
@@ -75,7 +82,7 @@ export function TelaHistorico({
     return () => {
       ativo = false;
     };
-  }, [sessao]);
+  }, [sessao, versao]);
 
   async function abrir(competencia: string) {
     setAbrindo(competencia);
@@ -150,6 +157,12 @@ export function TelaHistorico({
             .
           </Typography>
         </Paper>
+      )}
+
+      {aviso && (
+        <Alert severity="success" onClose={() => setAviso('')} sx={{ mb: 2 }}>
+          {aviso}
+        </Alert>
       )}
 
       {erroAcao && (
@@ -251,6 +264,13 @@ export function TelaHistorico({
                         {abrindo === f.competencia ? 'Abrindo…' : 'Abrir'}
                       </Button>
                       <IconButton
+                        aria-label={`Mudar o mês de ${formatarCompetencia(f.competencia) ?? f.competencia}`}
+                        title="Mudar mês"
+                        onClick={() => setMudandoMes(f.competencia)}
+                      >
+                        <EditCalendarIcon />
+                      </IconButton>
+                      <IconButton
                         aria-label={`Apagar a fatura de ${formatarCompetencia(f.competencia) ?? f.competencia}`}
                         onClick={() => void apagar(f.competencia)}
                       >
@@ -266,6 +286,21 @@ export function TelaHistorico({
             </Stack>
           </Paper>
         )}
+      <DialogoMudarMes
+        mes={mudandoMes}
+        mesesSalvos={
+          estado.tipo === 'pronto' ? estado.faturas.map((f) => f.competencia) : []
+        }
+        onFechar={() => setMudandoMes(null)}
+        onMudado={(novoMes) => {
+          const de = mudandoMes ? (formatarCompetencia(mudandoMes) ?? mudandoMes) : '';
+          setMudandoMes(null);
+          setAviso(
+            `${inicialMaiuscula(de)} agora está em ${formatarCompetencia(novoMes) ?? novoMes}.`
+          );
+          setVersao((v) => v + 1);
+        }}
+      />
     </AreaDaTela>
   );
 }

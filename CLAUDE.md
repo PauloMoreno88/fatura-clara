@@ -18,7 +18,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 - **LLM:** Google Gemini — modelo `gemini-flash-lite-latest` (alias `-latest`, nunca pinar versão específica)
 - **Segurança:** Cloudflare Turnstile (anti-abuse), CORS por origem exata, rate limit via WAF
 - **Validação:** Zod (resposta do endpoint), `responseSchema` do Gemini
-- **Testes:** `node --test` com arquivos em `testes/*.test.mjs`
+- **Testes:** `node --test` com arquivos em `testes/*.test.mjs`. Lógica que fala com o D1 é testada com `testes/d1-de-teste.mjs` (SQLite em memória do Node com as migrações reais e o limite de 100 parâmetros do D1 de produção)
 - **Fontes:** Bricolage Grotesque (texto) e IBM Plex Mono (valores em R$), empacotadas via `@fontsource` — nunca carregar fonte de servidor de terceiro
 - **Lint:** oxlint; formatação: prettier
 
@@ -72,7 +72,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `functions/_auth.ts` | Instância do Better Auth (D1 + Google), criada por requisição |
 | `functions/_sessao.ts` | `obterUsuarioId` (cookie → usuário), checagem de Origin (CSRF), `responderJson` |
 | `functions/api/auth/[[path]].ts` | Rota catch-all do Better Auth (`/api/auth/*`) |
-| `functions/api/faturas/` | Histórico: `GET/POST /api/faturas`, `GET/DELETE /api/faturas/:mes` |
+| `functions/api/faturas/` | Histórico: `GET/POST /api/faturas`, `GET/PATCH/DELETE /api/faturas/:mes` (PATCH muda o mês do registro; lógica em `functions/_mudarMes.ts`, diálogo em `DialogoMudarMes.tsx`) |
 | `functions/api/comparacao.ts` | Totais por mês e categoria para a comparação |
 | `functions/api/despesas-fixas/` | Regras de despesa fixa: `GET/POST`, `PATCH/DELETE /:id` |
 | `functions/api/conta/` | LGPD: `DELETE /api/conta` (exclui tudo) e `GET /api/conta/exportar` |

@@ -12,7 +12,13 @@ import type { Relatorio } from '../types';
  * O arquivo original (PDF/CSV) nunca é enviado.
  */
 
-export type MotivoFalhaHistorico = 'nao-autenticado' | 'invalido' | 'limite' | 'indisponivel' | 'rede';
+export type MotivoFalhaHistorico =
+  | 'nao-autenticado'
+  | 'invalido'
+  | 'limite'
+  | 'mes-ocupado'
+  | 'indisponivel'
+  | 'rede';
 
 export class FalhaNoHistorico extends Error {
   readonly motivo: MotivoFalhaHistorico;
@@ -148,6 +154,30 @@ export async function salvarFatura(relatorio: Relatorio, competencia: string): P
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ competencia, ...conteudoParaSalvar(relatorio) }),
   });
+}
+
+/**
+ * Muda o mês de um registro salvo. Se o mês novo já tem registro, falha com 'mes-ocupado',
+ * a menos que `substituir` seja verdadeiro (aí o registro antigo daquele mês é apagado).
+ */
+export async function moverFatura(
+  competencia: string,
+  novoMes: string,
+  substituir: boolean
+): Promise<void> {
+  try {
+    await chamarApi(`/api/faturas/${competencia}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ novoMes, substituir }),
+    });
+  } catch (erro) {
+    // Nesta rota, o 409 é sempre "já existe registro no mês novo".
+    if (erro instanceof FalhaNoHistorico && erro.motivo === 'limite') {
+      throw new FalhaNoHistorico('mes-ocupado');
+    }
+    throw erro;
+  }
 }
 
 export async function apagarFatura(competencia: string): Promise<void> {
