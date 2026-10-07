@@ -18,6 +18,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Link from '@mui/material/Link';
 import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
@@ -45,7 +46,15 @@ import { SeletorCategoria } from '../components/SeletorCategoria';
 import { TabelaCobrancas } from '../components/TabelaCobrancas';
 import { TabelaPagamentos } from '../components/TabelaPagamentos';
 import { TagBanco } from '../components/TagBanco';
-import { bancosDeFatura, calcularAgregados, cobrancasPorPessoa, ordenarTransacoes, podeCobrar } from '../lib/agregados';
+import {
+  bancosDeFatura,
+  calcularAgregados,
+  cobrancasPorPessoa,
+  filtrarPorBanco,
+  ordenarTransacoes,
+  podeCobrar,
+} from '../lib/agregados';
+import { BANCO_AVULSO } from '../lib/cores';
 import {
   adicionarGanho,
   adicionarGasto,
@@ -110,6 +119,8 @@ export function TelaRelatorio({
   // Gastos que a pessoa oculta para simular a economia. Só em memória, nunca salvo.
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(new Set());
   const [avisoSemCategoria, setAvisoSemCategoria] = useState(true);
+  // Item do "Gastos por banco" que filtra o relatório (um banco ou "Manuais e fixas"). Só na tela.
+  const [filtroBanco, setFiltroBanco] = useState<string | null>(null);
   // Último gasto apagado, para o "Desfazer".
   const [apagado, setApagado] = useState<{ transacao: Transacao; indice: number } | null>(null);
   // Gasto cujo "cobrar de" está sendo editado no diálogo.
@@ -177,13 +188,30 @@ export function TelaRelatorio({
   );
 
   // A lista mostra todos os gastos (os ocultos ficam riscados); totais e gráficos usam só os que sobram.
-  const agregadosCompletos = useMemo(() => calcularAgregados(exibido), [exibido]);
+  // O gráfico por banco mostra sempre o mês inteiro: ele é o controle do filtro.
   const {
-    simulado,
+    simulado: simuladoDoMes,
     economia,
     quantidade: qtdOcultos,
   } = useMemo(() => aplicarOcultos(exibido, ocultos), [exibido, ocultos]);
+  const porBancoDoMes = useMemo(() => calcularAgregados(simuladoDoMes).porBanco, [simuladoDoMes]);
+  // Se o item filtrado some (banco excluído, gastos ocultos), o filtro cai sozinho.
+  const filtro =
+    filtroBanco !== null && porBancoDoMes.some((b) => b.banco === filtroBanco) ? filtroBanco : null;
+  // Todo o resto (totais, gráficos, listas) vê só o item filtrado.
+  const filtrado = useMemo(() => filtrarPorBanco(exibido, filtro), [exibido, filtro]);
+  const agregadosCompletos = useMemo(() => calcularAgregados(filtrado), [filtrado]);
+  const { simulado, economia: economiaFiltrada } = useMemo(
+    () => aplicarOcultos(filtrado, ocultos),
+    [filtrado, ocultos]
+  );
   const agregados = useMemo(() => calcularAgregados(simulado), [simulado]);
+  const cobrancasFiltradas = useMemo(
+    () => (filtro ? cobrancasPorPessoa(filtrarPorBanco(atual, filtro).transacoes) : cobrancas),
+    [filtro, atual, cobrancas]
+  );
+  // Gastos manuais e despesas fixas só entram nos pagamentos sem filtro ou com "Manuais e fixas".
+  const mostraAvulsos = filtro === null || filtro === BANCO_AVULSO;
   const fracaoEconomia = exibido.totalGasto > 0 ? economia / exibido.totalGasto : 0;
   // Os números contam até o valor ao abrir e voltam a contar quando algo muda (ex.: ligar as despesas fixas).
   const totalAnimado = useNumeroAnimado(agregados.totalGasto);
@@ -303,11 +331,27 @@ export function TelaRelatorio({
             }}
           >
             <Box>
-              <Typography
-                sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500, mb: 0.75 }}
-              >
-                Total gasto
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500 }}>
+                  Total gasto
+                </Typography>
+                {filtro && (
+                  <Chip
+                    size="small"
+                    label={`Só ${filtro}`}
+                    onDelete={() => setFiltroBanco(null)}
+                    aria-label={`Filtrando por ${filtro}. Remover filtro`}
+                    sx={{
+                      height: 22,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      bgcolor: cores.marcaTexto,
+                      color: cores.tinta,
+                      '& .MuiChip-deleteIcon': { color: cores.tinta, opacity: 0.6 },
+                    }}
+                  />
+                )}
+              </Box>
               <Typography
                 sx={{
                   ...dinheiro,
@@ -318,12 +362,12 @@ export function TelaRelatorio({
               >
                 {formatarBrl(totalAnimado)}
               </Typography>
-              {qtdOcultos > 0 && (
+              {economiaFiltrada > 0 && (
                 <Typography
                   sx={{ fontSize: 13, mt: 0.75, color: '#1A6B3E', fontWeight: 600 }}
                 >
                   <Box component="span" sx={{ ...dinheiro, fontSize: 13 }}>
-                    − {formatarBrl(economia)}
+                    − {formatarBrl(economiaFiltrada)}
                   </Box>{' '}
                   de economia simulada
                 </Typography>
@@ -415,7 +459,7 @@ export function TelaRelatorio({
               ganhos={atual.ganhos}
               onAdicionar={(g) => setAtual((r) => adicionarGanho(r, g))}
               onRemover={(i) => setAtual((r) => removerGanho(r, i))}
-              resumo={<ResumoRendaInline agregados={agregados} />}
+              resumo={filtro ? undefined : <ResumoRendaInline agregados={agregados} />}
             />
 
             {/* --- Despesas fixas deste mês ----------------------------- */}
@@ -544,7 +588,9 @@ export function TelaRelatorio({
               />
             </Paper>
             <PainelBancos
-              dados={agregados.porBanco}
+              dados={porBancoDoMes}
+              filtro={filtro}
+              onFiltrar={setFiltroBanco}
               relatorio={atual}
               onAlterar={setAtual}
               onAnalisarArquivos={onAnalisarArquivos}
@@ -585,6 +631,14 @@ export function TelaRelatorio({
                   >
                     Toque no olho de um gasto para ver quanto você economizaria sem ele.
                   </Typography>
+                  {filtro && (
+                    <Typography sx={{ fontSize: 12.5, mt: 0.5, '@media print': { display: 'none' } }}>
+                      Mostrando só os gastos de <strong>{filtro}</strong>.{' '}
+                      <Link component="button" onClick={() => setFiltroBanco(null)} sx={{ fontSize: 'inherit', verticalAlign: 'baseline' }}>
+                        Ver todos
+                      </Link>
+                    </Typography>
+                  )}
                 </Box>
                 <Box sx={{ flex: 1 }} />
                 <Button
@@ -656,7 +710,7 @@ export function TelaRelatorio({
 
           {/* --- Cobrar pessoas: gastos de quem usou o cartão ------------ */}
           <TabelaCobrancas
-            cobrancas={cobrancas}
+            cobrancas={cobrancasFiltradas}
             recebidas={atual.cobrancasRecebidas}
             onAlternarRecebida={(pessoa) => setAtual((r) => alternarCobrancaRecebida(r, pessoa))}
           />
@@ -666,9 +720,11 @@ export function TelaRelatorio({
             bancos={bancosDeFatura(agregadosCompletos.porBanco)}
             bancosPagos={atual.bancosPagos ?? []}
             onAlternarBanco={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
-            manuais={atual.transacoes.filter((t) => t.origem === 'manual' && t.valor > 0)}
+            manuais={
+              mostraAvulsos ? atual.transacoes.filter((t) => t.origem === 'manual' && t.valor > 0) : []
+            }
             onAlternarManual={(id) => setAtual((r) => alternarGastoPago(r, id))}
-            fixas={sessao ? fixasDoMes : []}
+            fixas={sessao && mostraAvulsos ? fixasDoMes : []}
             fixasPagas={fixasPagas}
             onAlternarFixa={alternarFixaPaga}
             erroFixas={erroFixasPagas}

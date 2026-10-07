@@ -75,15 +75,32 @@ export function calcularAgregados(relatorio: Relatorio): Agregados {
   };
 }
 
+/** Em qual item do "Gastos por banco" o gasto entra: o banco, ou o grupo dos avulsos. */
+export function grupoDoBanco(t: Transacao): string {
+  return t.banco ?? (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO);
+}
+
+/**
+ * Só os gastos de um item do "Gastos por banco" (um banco, ou "Manuais e fixas"), com o total
+ * refeito. Sem filtro, devolve o mesmo relatório.
+ */
+export function filtrarPorBanco(relatorio: Relatorio, grupo: string | null): Relatorio {
+  if (grupo === null) return relatorio;
+  const transacoes = relatorio.transacoes.filter((t) => grupoDoBanco(t) === grupo);
+  return {
+    ...relatorio,
+    transacoes,
+    totalGasto: transacoes.reduce((soma, t) => soma + t.valor, 0),
+  };
+}
+
 export function agruparPorBanco(
   transacoes: Transacao[],
   totalGasto: number
 ): BancoAgregado[] {
   const mapa = new Map<string, { total: number; quantidade: number }>();
   for (const t of transacoes) {
-    const chave =
-      t.banco ??
-      (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO);
+    const chave = grupoDoBanco(t);
     const atual = mapa.get(chave) ?? { total: 0, quantidade: 0 };
     atual.total += t.valor;
     atual.quantidade += 1;

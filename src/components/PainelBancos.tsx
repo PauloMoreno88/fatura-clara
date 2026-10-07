@@ -59,8 +59,13 @@ export function PainelBancos({
   relatorio,
   onAlterar,
   onAnalisarArquivos,
+  filtro,
+  onFiltrar,
 }: {
   dados: BancoAgregado[];
+  /** Item do gráfico que filtra o relatório agora (`null` = sem filtro). */
+  filtro: string | null;
+  onFiltrar: (banco: string | null) => void;
   /** O relatório como está agora (com as edições da pessoa). */
   relatorio: Relatorio;
   onAlterar: (novo: Relatorio) => void;
@@ -150,7 +155,16 @@ export function PainelBancos({
   return (
     <Paper sx={{ p: 3, alignSelf: 'start' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2.5, mt: -0.75 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 16, flex: 1 }}>Gastos por banco</Typography>
+        <Box sx={{ flex: 1 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 16 }}>Gastos por banco</Typography>
+          {dados.length > 1 && (
+            <Typography
+              sx={{ fontSize: 12.5, color: 'text.secondary', '@media print': { display: 'none' } }}
+            >
+              {filtro ? 'Toque de novo para ver todos.' : 'Toque num banco para filtrar o relatório.'}
+            </Typography>
+          )}
+        </Box>
         {onAnalisarArquivos && (
           <Button
             size="small"
@@ -187,6 +201,8 @@ export function PainelBancos({
 
       <GraficoBancos
         dados={dados}
+        selecionado={filtro}
+        onSelecionar={dados.length > 1 ? onFiltrar : undefined}
         acoes={
           onAnalisarArquivos
             ? {
