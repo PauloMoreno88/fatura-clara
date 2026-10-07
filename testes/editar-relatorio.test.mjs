@@ -5,6 +5,7 @@ import {
   recategorizar,
   adicionarGasto,
   removerTransacao,
+  restaurarTransacao,
   definirRenda,
 } from '../src/lib/editarRelatorio.ts';
 
@@ -97,5 +98,34 @@ describe('definirRenda', () => {
     const r = definirRenda(relatorioBase(), 3000);
     assert.equal(r.totalGasto, 100);
     assert.equal(r.transacoes.length, 2);
+  });
+});
+
+describe('apagar e desfazer', () => {
+  const base = {
+    totalGasto: 60,
+    ganhos: [],
+    transacoes: [
+      { id: 'a', descricao: 'A', valor: 10, categoria: 'Outros', origem: 'fatura' },
+      { id: 'b', descricao: 'B', valor: 20, categoria: 'Outros', origem: 'fatura' },
+      { id: 'c', descricao: 'C', valor: 30, categoria: 'Outros', origem: 'fatura' },
+    ],
+  };
+
+  test('apagar um gasto da fatura tira do total', () => {
+    const r = removerTransacao(base, 'b');
+    assert.deepEqual(r.transacoes.map((t) => t.id), ['a', 'c']);
+    assert.equal(r.totalGasto, 40);
+  });
+
+  test('desfazer devolve o gasto ao mesmo lugar e o total volta', () => {
+    const r = restaurarTransacao(removerTransacao(base, 'b'), base.transacoes[1], 1);
+    assert.deepEqual(r.transacoes.map((t) => t.id), ['a', 'b', 'c']);
+    assert.equal(r.totalGasto, 60);
+  });
+
+  test('desfazer duas vezes não duplica', () => {
+    const r = restaurarTransacao(base, base.transacoes[1], 1);
+    assert.equal(r.transacoes.length, 3);
   });
 });

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 
+import { DialogoSairSemSalvar } from './components/DialogoSairSemSalvar';
 import { Layout } from './components/Layout';
 import { LayoutSistema } from './components/LayoutSistema';
 import { useSession } from './lib/authCliente';
@@ -70,6 +71,17 @@ export default function App() {
   const [arquivosNaoReconhecidos, setArquivosNaoReconhecidos] = useState<string[]>([]);
 
   const { containerRef, obterToken } = useTurnstile();
+
+  // O relatório aberto tem alterações que não foram para o histórico. Sair por qualquer caminho
+  // (barra lateral, voltar, nova fatura) pede confirmação antes.
+  const [alteracoesPendentes, setAlteracoesPendentes] = useState(false);
+  const [saidaAConfirmar, setSaidaAConfirmar] = useState<(() => void) | null>(null);
+  const aoMudarPendencia = useCallback((pendente: boolean) => setAlteracoesPendentes(pendente), []);
+
+  function protegerSaida(acao: () => void) {
+    if (etapa === 'relatorio' && alteracoesPendentes) setSaidaAConfirmar(() => acao);
+    else acao();
+  }
 
   // Ao sair da conta, telas que só existem para quem está logado voltam ao início.
   useEffect(() => {
@@ -176,8 +188,10 @@ export default function App() {
           <TelaRelatorio
             relatorio={relatorio}
             arquivosNaoReconhecidos={arquivosNaoReconhecidos}
-            onRecomecar={recomecar}
+            onRecomecar={() => protegerSaida(recomecar)}
             rotuloVoltar={logado ? 'Voltar ao painel' : 'Voltar ao início'}
+            onAlteracoesPendentes={aoMudarPendencia}
+            onAnalisarArquivos={(arquivos) => gerarRelatorio(arquivos, { obterToken })}
           />
         </Suspense>
       )}
@@ -202,15 +216,30 @@ export default function App() {
         className="turnstile-canto"
         style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 1400 }}
       />
+
+      <DialogoSairSemSalvar
+        aberto={saidaAConfirmar !== null}
+        onContinuar={() => setSaidaAConfirmar(null)}
+        onSair={() => {
+          const acao = saidaAConfirmar;
+          setSaidaAConfirmar(null);
+          setAlteracoesPendentes(false);
+          acao?.();
+        }}
+      />
     </>
   );
 
   return logado ? (
-    <LayoutSistema ativo={destinoAtivo(etapa)} onNavegar={navegar} onNovaFatura={processar}>
+    <LayoutSistema
+      ativo={destinoAtivo(etapa)}
+      onNavegar={(destino) => protegerSaida(() => navegar(destino))}
+      onNovaFatura={(arquivos) => protegerSaida(() => void processar(arquivos))}
+    >
       {conteudo}
     </LayoutSistema>
   ) : (
-    <Layout onIrParaInicio={recomecar}>{conteudo}</Layout>
+    <Layout onIrParaInicio={() => protegerSaida(recomecar)}>{conteudo}</Layout>
   );
 }
 

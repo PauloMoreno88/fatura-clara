@@ -104,31 +104,44 @@ export async function carregarFatura(competencia: string): Promise<Relatorio> {
   return validado.data;
 }
 
+/** O que o "Salvar no histórico" envia de um relatório (sem o mês). */
+export function conteudoParaSalvar(relatorio: Relatorio) {
+  return {
+    // Despesas fixas só existem na tela; a comparação soma as regras à parte.
+    transacoes: relatorio.transacoes
+      .filter((t) => t.origem !== 'fixa')
+      .map(({ descricao, valor, data, categoria, origem, banco, cobrarDe, parcelamento, pago }) => ({
+        descricao,
+        valor,
+        data,
+        categoria,
+        origem,
+        banco,
+        cobrarDe,
+        parcelamento,
+        pago,
+      })),
+    ganhos: relatorio.ganhos,
+    bancosPagos: relatorio.bancosPagos ?? [],
+    cobrancasRecebidas: relatorio.cobrancasRecebidas ?? [],
+  };
+}
+
+/**
+ * Os dois relatórios salvariam a mesma coisa? Serve para saber se há alterações
+ * que ainda não foram para o histórico (o que só existe na tela, como os gastos
+ * ocultos da simulação, não conta).
+ */
+export function mesmoConteudo(a: Relatorio, b: Relatorio): boolean {
+  return JSON.stringify(conteudoParaSalvar(a)) === JSON.stringify(conteudoParaSalvar(b));
+}
+
 /** Salva (ou substitui) o relatório do mês. */
 export async function salvarFatura(relatorio: Relatorio, competencia: string): Promise<void> {
   await chamarApi('/api/faturas', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      competencia,
-      // Despesas fixas só existem na tela; a comparação soma as regras à parte.
-      transacoes: relatorio.transacoes
-        .filter((t) => t.origem !== 'fixa')
-        .map(({ descricao, valor, data, categoria, origem, banco, cobrarDe, parcelamento, pago }) => ({
-          descricao,
-          valor,
-          data,
-          categoria,
-          origem,
-          banco,
-          cobrarDe,
-          parcelamento,
-          pago,
-        })),
-      ganhos: relatorio.ganhos,
-      bancosPagos: relatorio.bancosPagos ?? [],
-      cobrancasRecebidas: relatorio.cobrancasRecebidas ?? [],
-    }),
+    body: JSON.stringify({ competencia, ...conteudoParaSalvar(relatorio) }),
   });
 }
 

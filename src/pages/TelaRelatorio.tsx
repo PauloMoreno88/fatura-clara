@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
@@ -24,6 +24,7 @@ import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
+import Snackbar from '@mui/material/Snackbar';
 import Tooltip from '@mui/material/Tooltip';
 import TextField from '@mui/material/TextField';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -36,7 +37,7 @@ import { CartaoDeGanhos } from '../components/CartaoDeGanhos';
 import { DialogoCobrarPessoa } from '../components/DialogoCobrarPessoa';
 import { DialogoNovoGasto } from '../components/DialogoNovoGasto';
 import { EspacoPublicidade } from '../components/EspacoPublicidade';
-import { GraficoBancos } from '../components/GraficoBancos';
+import { PainelBancos } from '../components/PainelBancos';
 import { DicaDoGasto } from '../components/DicaDoGasto';
 import { GraficoRosca } from '../components/GraficoRosca';
 import { SalvarNoHistorico } from '../components/SalvarNoHistorico';
@@ -55,6 +56,7 @@ import {
   recategorizar,
   removerGanho,
   removerTransacao,
+  restaurarTransacao,
 } from '../lib/editarRelatorio';
 import { exportarExcel } from '../lib/exportarExcel';
 import { CORES_CATEGORIA } from '../lib/cores';
@@ -67,6 +69,7 @@ import {
 import { visualmenteOculto } from '../theme/a11y';
 import { comoTransacoes } from '../lib/despesasFixas';
 import { useSession } from '../lib/authCliente';
+import { mesmoConteudo } from '../lib/historico';
 import { localDoSeletorDeMes } from '../lib/mesDoRelatorio';
 import { aplicarOcultos, podeOcultar } from '../lib/simulacao';
 import { useDespesasFixas } from '../lib/useDespesasFixas';
@@ -74,6 +77,7 @@ import { useFixasPagas } from '../lib/useFixasPagas';
 import { useNumeroAnimado } from '../lib/useNumeroAnimado';
 import { cores, dinheiro } from '../theme/theme';
 import type { Agregados, CategoriaAgregada, OrdemTransacao } from '../lib/agregados';
+import type { ResultadoGeracao } from '../lib/gerarRelatorio';
 import type { Categoria, Relatorio, Transacao } from '../types';
 
 export function TelaRelatorio({
@@ -81,12 +85,18 @@ export function TelaRelatorio({
   arquivosNaoReconhecidos = [],
   onRecomecar,
   rotuloVoltar = 'Voltar ao início',
+  onAlteracoesPendentes,
+  onAnalisarArquivos,
 }: {
   relatorio: Relatorio;
   arquivosNaoReconhecidos?: string[];
   onRecomecar: () => void;
   /** Texto do botão de voltar ('Voltar ao painel' para quem está logado). */
   rotuloVoltar?: string;
+  /** Avisa quando passa a haver (ou deixa de haver) alterações que não foram para o histórico. */
+  onAlteracoesPendentes?: (pendente: boolean) => void;
+  /** Lê faturas novas para juntar a este relatório (adicionar ou trocar a fatura de um banco). */
+  onAnalisarArquivos?: (arquivos: File[]) => Promise<ResultadoGeracao>;
 }) {
   const theme = useTheme();
   const telaGrande = useMediaQuery(theme.breakpoints.up('md'));
@@ -96,6 +106,8 @@ export function TelaRelatorio({
   const [dialogoAberto, setDialogoAberto] = useState(false);
   // Gastos que a pessoa oculta para simular a economia. Só em memória, nunca salvo.
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(new Set());
+  // Último gasto apagado, para o "Desfazer".
+  const [apagado, setApagado] = useState<{ transacao: Transacao; indice: number } | null>(null);
   // Gasto cujo "cobrar de" está sendo editado no diálogo.
   const [emCobranca, setEmCobranca] = useState<Transacao | null>(null);
 
@@ -122,6 +134,27 @@ export function TelaRelatorio({
     erro: erroFixasPagas,
   } = useFixasPagas(sessao ? mesDoRelatorio : undefined);
   const cobrancas = useMemo(() => cobrancasPorPessoa(atual.transacoes), [atual.transacoes]);
+
+  // Última versão salva no histórico (ou a que abriu a tela). Só quem está logado pode salvar,
+  // então só para essa pessoa uma diferença conta como alteração pendente.
+  const [ultimoSalvo, setUltimoSalvo] = useState<Relatorio>(relatorio);
+  const pendente = useMemo(
+    () => !!sessao && !mesmoConteudo(ultimoSalvo, atual),
+    [sessao, ultimoSalvo, atual]
+  );
+
+  useEffect(() => {
+    onAlteracoesPendentes?.(pendente);
+  }, [pendente, onAlteracoesPendentes]);
+  useEffect(() => () => onAlteracoesPendentes?.(false), [onAlteracoesPendentes]);
+
+  // Fechar ou recarregar a aba: o navegador mostra o próprio aviso.
+  useEffect(() => {
+    if (!pendente) return;
+    const avisar = (evento: BeforeUnloadEvent) => evento.preventDefault();
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [pendente]);
   const totalFixas = useMemo(
     () => fixasDoMes.reduce((soma, t) => soma + t.valor, 0),
     [fixasDoMes]
@@ -152,6 +185,19 @@ export function TelaRelatorio({
   const totalAnimado = useNumeroAnimado(agregados.totalGasto);
   const maiorAnimado = useNumeroAnimado(agregados.maiorCategoria?.total ?? 0);
   const competencia = formatarCompetencia(agregados.competencia);
+
+  function apagarGasto(id: string) {
+    const indice = atual.transacoes.findIndex((t) => t.id === id);
+    if (indice < 0) return;
+    setApagado({ transacao: atual.transacoes[indice], indice });
+    setAtual((r) => removerTransacao(r, id));
+  }
+
+  function desfazerApagar() {
+    if (!apagado) return;
+    setAtual((r) => restaurarTransacao(r, apagado.transacao, apagado.indice));
+    setApagado(null);
+  }
 
   function alternarOculto(id: string) {
     setOcultos((atual) => {
@@ -398,6 +444,8 @@ export function TelaRelatorio({
             relatorio={atual}
             mes={mesEscolhido}
             seletorNoResumo={localDoSeletor === 'resumo'}
+            pendente={pendente}
+            onSalvo={setUltimoSalvo}
           />
 
           {/* --- Visão geral: destaque e gráficos lado a lado ----------- */}
@@ -477,12 +525,12 @@ export function TelaRelatorio({
                 quantidade={agregados.quantidade}
               />
             </Paper>
-            <Paper sx={{ p: 3, alignSelf: 'start' }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
-                Gastos por banco
-              </Typography>
-              <GraficoBancos dados={agregados.porBanco} />
-            </Paper>
+            <PainelBancos
+              dados={agregados.porBanco}
+              relatorio={atual}
+              onAlterar={setAtual}
+              onAnalisarArquivos={onAnalisarArquivos}
+            />
           </Box>
 
           {/* --- Listagem: largura total, para o nome do gasto caber inteiro -- */}
@@ -580,7 +628,7 @@ export function TelaRelatorio({
                     onRecategorizar={(id, cat) =>
                       setAtual((r) => recategorizar(r, id, cat))
                     }
-                    onRemover={(id) => setAtual((r) => removerTransacao(r, id))}
+                    onRemover={apagarGasto}
                     onCobrar={setEmCobranca}
                   />
                 ))}
@@ -675,16 +723,22 @@ export function TelaRelatorio({
           }}
         >
           <VisibilityOffOutlinedIcon sx={{ fontSize: 18, opacity: 0.8, flexShrink: 0 }} />
-          <Typography sx={{ fontSize: 13.5, lineHeight: 1.25 }}>
-            Sem {qtdOcultos === 1 ? 'esse gasto' : `esses ${qtdOcultos} gastos`}, você
-            economiza{' '}
-            <Box component="span" sx={{ ...dinheiro, fontSize: 14, color: '#FFE27A' }}>
-              {formatarBrl(economia)}
-            </Box>{' '}
-            <Box component="span" sx={{ opacity: 0.75 }}>
-              ({formatarPorcentagem(fracaoEconomia)})
-            </Box>
-          </Typography>
+          <Box sx={{ lineHeight: 1.25 }}>
+            <Typography sx={{ fontSize: 13.5, lineHeight: 'inherit' }}>
+              Sem {qtdOcultos === 1 ? 'esse gasto' : `esses ${qtdOcultos} gastos`}, você
+              economiza{' '}
+              <Box component="span" sx={{ ...dinheiro, fontSize: 14, color: '#FFE27A' }}>
+                {formatarBrl(economia)}
+              </Box>{' '}
+              <Box component="span" sx={{ opacity: 0.75 }}>
+                ({formatarPorcentagem(fracaoEconomia)})
+              </Box>
+            </Typography>
+            {/* Ocultar é só simulação: some ao sair da tela e nunca vai para o histórico. */}
+            <Typography sx={{ fontSize: 12, lineHeight: 'inherit', opacity: 0.7 }}>
+              É só uma simulação. Os gastos ocultos não são salvos.
+            </Typography>
+          </Box>
           <Button
             size="small"
             onClick={() => setOcultos(new Set())}
@@ -731,6 +785,21 @@ export function TelaRelatorio({
         aberto={dialogoAberto}
         onFechar={() => setDialogoAberto(false)}
         onAdicionar={(gasto) => setAtual((r) => adicionarGasto(r, gasto))}
+      />
+
+      <Snackbar
+        open={apagado !== null}
+        autoHideDuration={8000}
+        onClose={(_, motivo) => motivo !== 'clickaway' && setApagado(null)}
+        message={apagado ? `Gasto apagado: ${apagado.transacao.descricao}` : ''}
+        action={
+          <Button size="small" onClick={desfazerApagar} sx={{ color: cores.marcaTexto, fontWeight: 700 }}>
+            Desfazer
+          </Button>
+        }
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        // No celular fica acima da barra fixa (e da pílula de economia, quando aparece).
+        sx={{ bottom: { xs: qtdOcultos > 0 ? 148 : 92, sm: 24 } }}
       />
     </Box>
   );
@@ -1155,16 +1224,19 @@ function LinhaTransacao({
             />
           )}
         </Box>
-        {transacao.origem === 'manual' && (
+        {/* Despesa fixa é regra: apaga-se na tela de despesas fixas, não aqui. */}
+        {transacao.origem !== 'fixa' && (
           <IconButton
             size="small"
             onClick={() => onRemover(transacao.id)}
-            aria-label="remover gasto"
+            aria-label={`Apagar ${transacao.descricao}`}
+            title="Apagar gasto"
             sx={{
               gridArea: { md: 'rem' },
               ml: { xs: 'auto', md: 0 },
               justifySelf: 'end',
-              color: 'text.secondary',
+              color: '#9AA4A8',
+              '&:hover': { color: 'error.main', bgcolor: '#FDECEA' },
               '@media print': { display: 'none' },
             }}
           >
@@ -1224,7 +1296,7 @@ function LinhaTransacao({
           title={
             oculto
               ? 'Voltar a contar este gasto'
-              : 'Ocultar para ver quanto você economizaria'
+              : 'Ocultar para ver quanto você economizaria. É só uma simulação: não é salva'
           }
           enterDelay={400}
           enterTouchDelay={700}

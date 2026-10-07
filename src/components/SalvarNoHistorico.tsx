@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -7,6 +8,7 @@ import Typography from '@mui/material/Typography';
 
 import { FalhaNoHistorico, salvarFatura } from '../lib/historico';
 import { entrarComGoogle, useSession } from '../lib/authCliente';
+import { ID_BOTAO_SALVAR } from '../lib/irParaSalvar';
 import { cores } from '../theme/theme';
 import type { Relatorio } from '../types';
 
@@ -20,12 +22,18 @@ export function SalvarNoHistorico({
   relatorio,
   mes,
   seletorNoResumo,
+  pendente,
+  onSalvo,
 }: {
   relatorio: Relatorio;
   /** Mês escolhido no resumo quando a fatura não traz o mês (ver `localDoSeletorDeMes`). */
   mes: string;
   /** O seletor de mês está no resumo da tela: aqui só reaproveitamos a escolha. */
   seletorNoResumo: boolean;
+  /** Há alterações que ainda não foram para o histórico. */
+  pendente: boolean;
+  /** Chamado com o relatório exatamente como foi salvo. */
+  onSalvo: (salvo: Relatorio) => void;
 }) {
   const { data: sessao, isPending } = useSession();
   const [estado, setEstado] = useState<Estado>('parado');
@@ -36,9 +44,11 @@ export function SalvarNoHistorico({
 
   async function salvar() {
     setEstado('salvando');
+    const enviado = relatorio;
     try {
-      await salvarFatura(relatorio, mesEscolhido);
+      await salvarFatura(enviado, mesEscolhido);
       setEstado('salvo');
+      onSalvo(enviado);
     } catch (erro) {
       const motivo = erro instanceof FalhaNoHistorico ? erro.motivo : 'indisponivel';
       setMensagemErro(
@@ -80,6 +90,7 @@ export function SalvarNoHistorico({
               histórico privado. O arquivo original da fatura nunca é enviado.
             </Typography>
             <Button
+              id={ID_BOTAO_SALVAR}
               variant="contained"
               onClick={() => void salvar()}
               disabled={estado === 'salvando' || !/^\d{4}-\d{2}$/.test(mesEscolhido)}
@@ -92,7 +103,26 @@ export function SalvarNoHistorico({
               Escolha o mês de referência, no resumo acima, para poder salvar.
             </Typography>
           )}
-          {estado === 'salvo' && (
+          {pendente && estado !== 'salvando' && (
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              <Box
+                component="span"
+                sx={{
+                  // O mesmo grifo do relatório: passa por baixo do texto quando o aviso surge.
+                  backgroundImage: `linear-gradient(${cores.marcaTexto}, ${cores.marcaTexto})`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: '0 80%',
+                  backgroundSize: '100% 42%',
+                  boxDecorationBreak: 'clone',
+                  animation: 'fc-grifar 600ms cubic-bezier(.3,.7,.2,1) backwards',
+                }}
+              >
+                Você tem alterações que ainda não estão no histórico.
+              </Box>{' '}
+              Salve antes de sair para não perdê-las.
+            </Typography>
+          )}
+          {estado === 'salvo' && !pendente && (
             <Alert severity="success">
               Salvo em {mesEscolhido}. Salvar de novo o mesmo mês substitui o anterior.
             </Alert>

@@ -56,6 +56,71 @@ export function removerTransacao(relatorio: Relatorio, id: string): Relatorio {
   );
 }
 
+/** Bancos de fatura presentes no relatório (gastos manuais e fixas não têm banco). */
+export function bancosDoRelatorio(relatorio: Relatorio): string[] {
+  return [...new Set(relatorio.transacoes.flatMap((t) => (t.banco ? [t.banco] : [])))];
+}
+
+export type ResultadoInclusao =
+  | { ok: true; relatorio: Relatorio; adicionados: string[]; substituidos: string[] }
+  | { ok: false; motivo: 'banco-diferente'; bancosDoArquivo: string[] };
+
+/**
+ * Junta faturas novas a um relatório já aberto, sem perder o que a pessoa já fez nele.
+ *
+ * Se o arquivo novo é de um banco que já está no relatório, os gastos antigos desse banco
+ * saem (senão contariam em dobro). Com `trocar`, o arquivo tem de ser daquele banco; se não
+ * for, nada muda e o resultado diz de qual banco ele é.
+ */
+export function incluirFaturas(
+  atual: Relatorio,
+  novo: Relatorio,
+  { trocar }: { trocar?: string } = {}
+): ResultadoInclusao {
+  const bancosDoArquivo = bancosDoRelatorio(novo);
+  if (trocar && !bancosDoArquivo.includes(trocar)) {
+    return { ok: false, motivo: 'banco-diferente', bancosDoArquivo };
+  }
+
+  const existentes = bancosDoRelatorio(atual);
+  const substituidos = bancosDoArquivo.filter((b) => existentes.includes(b));
+  const adicionados = bancosDoArquivo.filter((b) => !existentes.includes(b));
+  const mantidas = atual.transacoes.filter((t) => !t.banco || !substituidos.includes(t.banco));
+
+  return {
+    ok: true,
+    relatorio: {
+      ...comTotalAtualizado(atual, [...mantidas, ...novo.transacoes]),
+      competencia: atual.competencia ?? novo.competencia,
+    },
+    adicionados,
+    substituidos,
+  };
+}
+
+/** Tira do relatório todos os gastos de um banco (e a marcação de fatura paga dele). */
+export function excluirBanco(relatorio: Relatorio, banco: string): Relatorio {
+  return {
+    ...comTotalAtualizado(
+      relatorio,
+      relatorio.transacoes.filter((t) => t.banco !== banco)
+    ),
+    bancosPagos: (relatorio.bancosPagos ?? []).filter((b) => b !== banco),
+  };
+}
+
+/** Devolve um gasto apagado ao lugar onde estava (o "Desfazer" depois de apagar). */
+export function restaurarTransacao(
+  relatorio: Relatorio,
+  transacao: Transacao,
+  indice: number
+): Relatorio {
+  if (relatorio.transacoes.some((t) => t.id === transacao.id)) return relatorio;
+  const transacoes = [...relatorio.transacoes];
+  transacoes.splice(Math.min(Math.max(indice, 0), transacoes.length), 0, transacao);
+  return comTotalAtualizado(relatorio, transacoes);
+}
+
 /**
  * Define (ou limpa) a renda do mês. Guardamos como um único ganho "Renda";
  * `null` ou zero limpa, e o saldo/percentual comprometido voltam a sumir.

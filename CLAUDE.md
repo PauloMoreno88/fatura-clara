@@ -61,7 +61,9 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `src/lib/editarRelatorio.ts` | Funções puras de edição (recategorizar, renda, gasto manual) |
 | `src/lib/simulacao.ts` | Simulação de economia: `aplicarOcultos` tira os gastos ocultados do relatório (só em memória, nunca salvo); totais, gráficos e parcelamentos usam o relatório simulado, a lista mostra tudo (ocultos riscados) |
 | `src/components/TagBanco.tsx`, `GraficoBancos.tsx`, `DicaDoGasto.tsx` | Tag do banco (bolinha na cor da marca, fundo claro), gráfico de gasto por banco e tooltip do gasto. Cores dos bancos em `lib/cores.ts` (`identidadeDoBanco`) |
-| `src/components/CartaoDeGanhos.tsx`, `TabelaCobrancas.tsx`, `DialogoCobrarPessoa.tsx`, `TabelaPagamentos.tsx` | Lista de ganhos; tabela "Cobrar pessoas" (gastos marcados com `cobrarDe`, por pessoa, com "já recebi"); diálogo para marcar o gasto; "Pagamentos do mês" (fatura de cada banco + gastos manuais + despesas fixas, com "paga"). O gráfico por banco é só gráfico |
+| `src/components/CartaoDeGanhos.tsx`, `TabelaCobrancas.tsx`, `DialogoCobrarPessoa.tsx`, `TabelaPagamentos.tsx` | Lista de ganhos; tabela "Cobrar pessoas" (gastos marcados com `cobrarDe`, por pessoa, com "já recebi"); diálogo para marcar o gasto; "Pagamentos do mês" (fatura de cada banco + gastos manuais + despesas fixas, com "paga") |
+| `src/components/PainelBancos.tsx` | "Gastos por banco" com as ações sobre as faturas do relatório aberto: adicionar fatura, trocar a fatura de um banco e excluir um banco (`incluirFaturas`/`excluirBanco` em `editarRelatorio.ts`). Fatura de um banco que já está no relatório substitui a antiga |
+| `src/components/DialogoSairSemSalvar.tsx`, `lib/irParaSalvar.ts` | Alterações não salvas: a `TelaRelatorio` compara com a última versão salva (`mesmoConteudo` em `historico.ts`) e o `App` pede confirmação antes de sair; `beforeunload` ao fechar a aba. Só para quem está logado |
 | `functions/api/pagamentos-fixas.ts`, `src/lib/useFixasPagas.ts` | Pagamento de despesa fixa por mês (`GET ?mes=`, `PUT`), gravado na hora, não no "Salvar no histórico" |
 | `src/lib/exportarExcel.ts` | Exportação XLSX via SheetJS (lazy) |
 | `functions/api/categorizar.ts` | Cloudflare Pages Function — rota POST |
@@ -101,6 +103,8 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 **Persistência só sob pedido.** Sem login, nada vai para localStorage, servidor ou banco: recarregar descarta tudo. Com login (opcional), só o que a pessoa manda salvar vai ao D1: transações já sem PII, renda informada e despesas fixas. **Nunca** o PDF/CSV nem o texto bruto. Páginas com URL própria: `/privacidade.html` e `/como-funciona.html` (conteúdo estático).
 
 **Cobrança e pagamento.** `Transacao.cobrarDe` (nome de quem usou o cartão) não altera o total; só alimenta a tabela "Cobrar pessoas". `Relatorio.bancosPagos` e `cobrancasRecebidas` (pessoas que já pagaram) são marcados em "Pagamentos do mês" e "Cobrar pessoas". Gastos adicionados à mão também aparecem em "Pagamentos do mês", com o "pago" em `Transacao.pago` (coluna `transacao.pago`, migração 0008). Eles e a lista de `ganhos` vão no "Salvar no histórico" (migrações 0005, 0006 e 0008). Já o pagamento das despesas fixas fica na tabela `despesaFixaPaga` (uma linha por despesa e mês) e é gravado na hora, porque a regra nunca é salva com a fatura.
+
+**Toda edição nova vai para o banco** (para quem está logado), pelo "Salvar no histórico" ou gravada na hora. A única exceção é o "ocultar" da simulação de economia, que fica só na tela (e a tela avisa isso).
 
 **Despesas fixas são regras, não linhas.** Cada uma tem `inicioMes`/`fimMes`; o relatório e a comparação as somam na exibição. Elas **nunca** entram no "Salvar no histórico" (senão a comparação contaria em dobro): `origem: 'fixa'` existe só em memória.
 
