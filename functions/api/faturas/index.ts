@@ -3,6 +3,7 @@ import {
   LINHAS_POR_INSERT,
   faturaEntradaSchema,
   deCentavos,
+  somarGanhos,
   totalEmCentavos,
   valoresDaTransacao,
 } from '../../_faturas';
@@ -32,7 +33,7 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const { results } = await env.DB.prepare(
-    `SELECT f."mesRef", f."totalCentavos", f."atualizadoEm", f."pagamentosTotal", f."pagamentosPagos",
+    `SELECT f."mesRef", f."totalCentavos", f."ganhos", f."atualizadoEm", f."pagamentosTotal", f."pagamentosPagos",
             (SELECT COUNT(*) FROM "transacao" t WHERE t."faturaId" = f."id") AS quantidade
        FROM "fatura" f
       WHERE f."userId" = ?
@@ -42,6 +43,7 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
     .all<{
       mesRef: string;
       totalCentavos: number;
+      ganhos: string;
       atualizadoEm: string;
       pagamentosTotal: number;
       pagamentosPagos: number;
@@ -51,6 +53,7 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
   const faturas: ResumoFatura[] = results.map((r) => ({
     competencia: r.mesRef,
     total: deCentavos(r.totalCentavos),
+    ganhos: somarGanhos(r.ganhos),
     quantidade: r.quantidade,
     atualizadoEm: r.atualizadoEm,
     pagamentos: { total: r.pagamentosTotal, pagos: r.pagamentosPagos },

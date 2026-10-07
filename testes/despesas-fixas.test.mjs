@@ -7,6 +7,7 @@ import {
   fixasDoMes,
   fixasPorCategoria,
   mesSeguinte,
+  resumirMes,
   somarFixasAosMeses,
   totalDasFixas,
 } from '../src/lib/despesasFixas.ts';
@@ -143,5 +144,32 @@ describe('somarFixasAosMeses', () => {
     const r = somarFixasAosMeses(meses, [aluguel, academia]);
     assert.deepEqual(meses, copia);
     assert.equal(r.length, 2);
+  });
+});
+
+describe('resumo do mês no histórico', () => {
+  const regras = [
+    { id: 'r1', descricao: 'Aluguel', valor: 1500, categoria: 'Casa/Moradia', inicioMes: '2026-01', fimMes: null },
+    { id: 'r2', descricao: 'Academia', valor: 100, categoria: 'Saúde', inicioMes: '2026-01', fimMes: '2026-07' },
+  ];
+
+  test('o total do mês soma os gastos salvos e as fixas que valem no mês', () => {
+    const r = resumirMes({ competencia: '2026-08', total: 1193.93, ganhos: 5000 }, regras);
+    assert.equal(r.gastosDasFaturas, 1193.93);
+    assert.equal(r.despesasFixas, 1500);
+    assert.equal(r.despesasTotais.toFixed(2), '2693.93');
+    assert.equal(r.saldo.toFixed(2), '2306.07');
+  });
+
+  test('saldo negativo quando as despesas passam dos ganhos', () => {
+    const r = resumirMes({ competencia: '2026-07', total: 4000, ganhos: 5000 }, regras);
+    assert.equal(r.despesasFixas, 1600);
+    assert.equal(r.saldo, -600);
+  });
+
+  test('sem ganhos informados não há saldo', () => {
+    const r = resumirMes({ competencia: '2026-08', total: 100, ganhos: 0 }, []);
+    assert.equal(r.saldo, undefined);
+    assert.equal(r.despesasTotais, 100);
   });
 });

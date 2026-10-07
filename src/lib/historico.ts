@@ -26,7 +26,10 @@ export class FalhaNoHistorico extends Error {
 
 export interface ResumoFatura {
   competencia: string;
+  /** Soma dos gastos salvos (sem as despesas fixas, que são somadas na exibição). */
   total: number;
+  /** Soma dos ganhos informados no mês. */
+  ganhos: number;
   quantidade: number;
   atualizadoEm: string;
   /** Itens a pagar no mês (fatura de cada banco e despesas fixas) e quantos já estão pagos. */
@@ -38,6 +41,8 @@ const resumosSchema = z.object({
     z.object({
       competencia: z.string(),
       total: z.number(),
+      // Resposta antiga (antes do resumo do mês) não traz os ganhos.
+      ganhos: z.number().default(0),
       quantidade: z.number(),
       atualizadoEm: z.string(),
       pagamentos: z.object({ total: z.number(), pagos: z.number() }),

@@ -8,6 +8,7 @@ import {
   faturaEntradaSchema,
   mesValido,
   paraCentavos,
+  somarGanhos,
   totalEmCentavos,
   valoresDaTransacao,
 } from '../functions/_faturas.ts';
@@ -128,5 +129,18 @@ describe('INSERT de transações em lotes (limite do D1)', () => {
     assert.equal(valores.length, COLUNAS_TRANSACAO.length);
     assert.equal(valores[COLUNAS_TRANSACAO.indexOf('pago')], 1);
     assert.equal(valores[COLUNAS_TRANSACAO.indexOf('valorCentavos')], 100000);
+  });
+});
+
+describe('soma dos ganhos no resumo do histórico', () => {
+  test('soma os valores da lista guardada', () => {
+    assert.equal(somarGanhos('[{"descricao":"Renda do mês","valor":5000},{"descricao":"Freela","valor":800.5}]'), 5800.5);
+  });
+
+  test('coluna vazia, corrompida ou com lixo soma zero ou ignora o item', () => {
+    assert.equal(somarGanhos('[]'), 0);
+    assert.equal(somarGanhos('{nao é json'), 0);
+    assert.equal(somarGanhos('{"valor":10}'), 0);
+    assert.equal(somarGanhos('[{"valor":"10"},null,{"valor":20}]'), 20);
   });
 });

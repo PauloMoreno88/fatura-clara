@@ -34,6 +34,31 @@ export function totalDasFixas(regras: DespesaFixa[]): number {
   return regras.reduce((soma, r) => soma + r.valor, 0);
 }
 
+/** Resumo de um mês salvo, como o relatório mostra: os gastos salvos mais as fixas do mês. */
+export interface ResumoDoMes {
+  gastosDasFaturas: number;
+  despesasFixas: number;
+  despesasTotais: number;
+  ganhos: number;
+  /** Ganhos menos despesas. Ausente quando o mês não tem ganhos informados. */
+  saldo?: number;
+}
+
+export function resumirMes(
+  mes: { competencia: string; total: number; ganhos: number },
+  regras: DespesaFixa[]
+): ResumoDoMes {
+  const despesasFixas = totalDasFixas(fixasDoMes(regras, mes.competencia));
+  const despesasTotais = mes.total + despesasFixas;
+  return {
+    gastosDasFaturas: mes.total,
+    despesasFixas,
+    despesasTotais,
+    ganhos: mes.ganhos,
+    ...(mes.ganhos > 0 ? { saldo: mes.ganhos - despesasTotais } : {}),
+  };
+}
+
 /** Id das transações geradas, para a tela distinguir de lançamentos reais. */
 export const PREFIXO_ID_FIXA = 'fixa-';
 

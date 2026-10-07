@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMoreOutlined';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
+import Collapse from '@mui/material/Collapse';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
@@ -16,8 +19,11 @@ import Typography from '@mui/material/Typography';
 import { AreaDaTela } from '../components/AreaDaTela';
 import { entrarComGoogle, useSession } from '../lib/authCliente';
 import { formatarBrl, formatarCompetencia, inicialMaiuscula } from '../lib/formato';
+import { resumirMes } from '../lib/despesasFixas';
 import { apagarFatura, FalhaNoHistorico, listarFaturas } from '../lib/historico';
+import { useDespesasFixas } from '../lib/useDespesasFixas';
 import { dinheiro } from '../theme/theme';
+import type { ResumoDoMes } from '../lib/despesasFixas';
 import type { ResumoFatura } from '../lib/historico';
 
 type Estado =
@@ -37,6 +43,18 @@ export function TelaHistorico({
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState('');
+  // Meses com o resumo aberto.
+  const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
+  // O total do mês inclui as despesas fixas, como no relatório e na comparação.
+  const { despesas: regrasFixas, carregando: carregandoFixas } = useDespesasFixas();
+
+  function alternarResumo(competencia: string) {
+    setAbertos((atual) => {
+      const novo = new Set(atual);
+      if (!novo.delete(competencia)) novo.add(competencia);
+      return novo;
+    });
+  }
 
   useEffect(() => {
     if (!sessao) return;
@@ -118,7 +136,9 @@ export function TelaHistorico({
         </Paper>
       )}
 
-      {sessao && estado.tipo === 'carregando' && <CircularProgress />}
+      {sessao &&
+        (estado.tipo === 'carregando' ||
+          (estado.tipo === 'pronto' && carregandoFixas)) && <CircularProgress />}
       {sessao && estado.tipo === 'erro' && (
         <Alert severity="error">{estado.mensagem}</Alert>
       )}
@@ -138,64 +158,114 @@ export function TelaHistorico({
         </Alert>
       )}
 
-      {sessao && estado.tipo === 'pronto' && estado.faturas.length > 0 && (
-        <Paper sx={{ overflow: 'hidden' }}>
-          <Stack divider={<Divider />}>
-            {estado.faturas.map((f) => (
-              <Box
-                key={f.competencia}
-                sx={{
-                  px: { xs: 2, sm: 3 },
-                  py: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: { xs: 1, sm: 2 },
-                  flexWrap: 'wrap',
-                }}
-              >
-                <Box sx={{ flex: 1, minWidth: 140 }}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <Typography sx={{ fontWeight: 650, fontSize: 17 }}>
-                      {inicialMaiuscula(
-                        formatarCompetencia(f.competencia) ?? f.competencia
-                      )}
-                    </Typography>
-                    <FlagDePagamento pagamentos={f.pagamentos} />
+      {sessao &&
+        estado.tipo === 'pronto' &&
+        !carregandoFixas &&
+        estado.faturas.length > 0 && (
+          <Paper sx={{ overflow: 'hidden' }}>
+            <Stack divider={<Divider />}>
+              {estado.faturas.map((f) => {
+                const resumo = resumirMes(f, regrasFixas);
+                const aberto = abertos.has(f.competencia);
+                const idResumo = `resumo-${f.competencia}`;
+                const nomeDoMes = inicialMaiuscula(
+                  formatarCompetencia(f.competencia) ?? f.competencia
+                );
+                return (
+                  <Box key={f.competencia}>
+                    <Box
+                      sx={{
+                        px: { xs: 2, sm: 3 },
+                        py: 2,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: { xs: 1, sm: 2 },
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      {/* O mês (nome e valor) abre e fecha o resumo; "Abrir" e apagar ficam de fora. */}
+                      <ButtonBase
+                        onClick={() => alternarResumo(f.competencia)}
+                        aria-expanded={aberto}
+                        aria-controls={idResumo}
+                        sx={{
+                          flex: 1,
+                          minWidth: 200,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: { xs: 1, sm: 2 },
+                          textAlign: 'left',
+                          borderRadius: 1,
+                          mx: -1,
+                          px: 1,
+                          py: 0.5,
+                          '&:hover': { bgcolor: 'action.hover' },
+                          '&.Mui-focusVisible': {
+                            outline: '2px solid',
+                            outlineColor: 'primary.main',
+                          },
+                        }}
+                      >
+                        <ExpandMoreIcon
+                          sx={{
+                            color: 'text.secondary',
+                            transform: aberto ? 'rotate(180deg)' : 'none',
+                            transition: 'transform 200ms',
+                          }}
+                        />
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 1,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <Typography sx={{ fontWeight: 650, fontSize: 17 }}>
+                              {nomeDoMes}
+                            </Typography>
+                            <FlagDePagamento pagamentos={f.pagamentos} />
+                          </Box>
+                          <Typography variant="body2" color="text.secondary">
+                            {f.quantidade}{' '}
+                            {f.quantidade === 1 ? 'transação' : 'transações'}
+                          </Typography>
+                        </Box>
+                        <Typography
+                          sx={{
+                            ...dinheiro,
+                            fontSize: 16,
+                            minWidth: 110,
+                            textAlign: 'right',
+                          }}
+                        >
+                          {formatarBrl(resumo.despesasTotais)}
+                        </Typography>
+                      </ButtonBase>
+                      <Button
+                        variant="outlined"
+                        disabled={abrindo !== null}
+                        onClick={() => void abrir(f.competencia)}
+                      >
+                        {abrindo === f.competencia ? 'Abrindo…' : 'Abrir'}
+                      </Button>
+                      <IconButton
+                        aria-label={`Apagar a fatura de ${formatarCompetencia(f.competencia) ?? f.competencia}`}
+                        onClick={() => void apagar(f.competencia)}
+                      >
+                        <DeleteOutlineIcon />
+                      </IconButton>
+                    </Box>
+                    <Collapse in={aberto} id={idResumo} unmountOnExit>
+                      <ResumoMes resumo={resumo} />
+                    </Collapse>
                   </Box>
-                  <Typography variant="body2" color="text.secondary">
-                    {f.quantidade} {f.quantidade === 1 ? 'transação' : 'transações'}
-                  </Typography>
-                </Box>
-                <Typography
-                  sx={{ ...dinheiro, fontSize: 16, minWidth: 110, textAlign: 'right' }}
-                >
-                  {formatarBrl(f.total)}
-                </Typography>
-                <Button
-                  variant="outlined"
-                  disabled={abrindo !== null}
-                  onClick={() => void abrir(f.competencia)}
-                >
-                  {abrindo === f.competencia ? 'Abrindo…' : 'Abrir'}
-                </Button>
-                <IconButton
-                  aria-label={`Apagar a fatura de ${formatarCompetencia(f.competencia) ?? f.competencia}`}
-                  onClick={() => void apagar(f.competencia)}
-                >
-                  <DeleteOutlineIcon />
-                </IconButton>
-              </Box>
-            ))}
-          </Stack>
-        </Paper>
-      )}
+                );
+              })}
+            </Stack>
+          </Paper>
+        )}
     </AreaDaTela>
   );
 }
@@ -217,6 +287,91 @@ function FlagDePagamento({ pagamentos }: { pagamentos: ResumoFatura['pagamentos'
         bgcolor: tudoPago ? '#E8F5EE' : '#FDF6E7',
         border: `1px solid ${tudoPago ? '#9ACFB5' : '#F3E3BE'}`,
         '& .MuiChip-icon': { fontSize: 15, color: 'inherit' },
+      }}
+    />
+  );
+}
+
+/** Resumo do mês, como numa fatura passada a limpo: as despesas, os ganhos e o que sobrou. */
+function ResumoMes({ resumo }: { resumo: ResumoDoMes }) {
+  const estourou = resumo.saldo !== undefined && resumo.saldo < 0;
+  return (
+    <Box
+      component="dl"
+      sx={{
+        m: 0,
+        // Alinha com o nome do mês (depois da seta) e limita a largura, para o valor não
+        // ficar longe do rótulo em tela grande.
+        pl: { xs: 6, sm: 8 },
+        pr: { xs: 2, sm: 3 },
+        pb: 2.5,
+        maxWidth: 520,
+        display: 'grid',
+        gridTemplateColumns: '1fr auto',
+        columnGap: 3,
+        rowGap: 0.75,
+        '& dt': { fontSize: 14, color: 'text.secondary' },
+        '& dd': { m: 0, ...dinheiro, fontSize: 14, textAlign: 'right' },
+      }}
+    >
+      <dt>Gastos das faturas</dt>
+      <dd>{formatarBrl(resumo.gastosDasFaturas)}</dd>
+      <dt>Despesas fixas</dt>
+      <dd>{formatarBrl(resumo.despesasFixas)}</dd>
+
+      <LinhaDeTotal />
+      <Box component="dt" sx={{ color: 'text.primary !important', fontWeight: 600 }}>
+        Despesas totais
+      </Box>
+      <Box component="dd" sx={{ fontWeight: 600 }}>
+        {formatarBrl(resumo.despesasTotais)}
+      </Box>
+      <dt>Ganhos</dt>
+      {resumo.ganhos > 0 ? (
+        <dd>{formatarBrl(resumo.ganhos)}</dd>
+      ) : (
+        <Box
+          component="dd"
+          sx={{ fontFamily: 'inherit !important', color: 'text.secondary' }}
+        >
+          não informados
+        </Box>
+      )}
+
+      <LinhaDeTotal />
+      <Box component="dt" sx={{ color: 'text.primary !important', fontWeight: 650 }}>
+        Saldo final
+      </Box>
+      {resumo.saldo === undefined ? (
+        <Box
+          component="dd"
+          sx={{ fontFamily: 'inherit !important', color: 'text.secondary' }}
+        >
+          informe a renda no relatório
+        </Box>
+      ) : (
+        <Box
+          component="dd"
+          sx={{ fontWeight: 650, color: estourou ? 'warning.dark' : 'secondary.main' }}
+        >
+          {estourou ? '– ' : ''}
+          {formatarBrl(Math.abs(resumo.saldo))}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/** O traço antes de um total, ocupando as duas colunas. */
+function LinhaDeTotal() {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        gridColumn: '1 / -1',
+        borderTop: '1px solid',
+        borderColor: 'divider',
+        my: 0.5,
       }}
     />
   );

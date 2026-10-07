@@ -116,8 +116,24 @@ export interface ResumoFatura {
   total: number;
   quantidade: number;
   atualizadoEm: string;
+  /** Soma dos ganhos informados no mês (renda e outros), em reais. */
+  ganhos: number;
   /** Itens a pagar no mês (fatura de cada banco, gastos manuais e despesas fixas) e quantos já estão pagos. */
   pagamentos: { total: number; pagos: number };
+}
+
+/** Soma os ganhos guardados (JSON da coluna "fatura.ganhos"). Coluna corrompida soma zero. */
+export function somarGanhos(json: string): number {
+  try {
+    const lista: unknown = JSON.parse(json);
+    if (!Array.isArray(lista)) return 0;
+    return lista.reduce<number>((soma, g: unknown) => {
+      const valor = (g as { valor?: unknown } | null)?.valor;
+      return typeof valor === 'number' && Number.isFinite(valor) ? soma + valor : soma;
+    }, 0);
+  } catch {
+    return 0;
+  }
 }
 
 export function mesValido(texto: string): boolean {
