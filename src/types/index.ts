@@ -53,5 +53,7 @@ export interface Relatorio {
   ganhos: Ganho[]; // opcional; preenchido pela pessoa
   /** Bancos da fatura que a pessoa já pagou (nomes iguais ao `banco` das transações). */
   bancosPagos?: string[];
+  /** Pessoas da lista "Cobrar pessoas" que já pagaram o que deviam. */
+  cobrancasRecebidas?: string[];
   saldo?: number; // ganhos - gastos, se ganhos informados
 }

@@ -42,13 +42,14 @@ import { GraficoRosca } from '../components/GraficoRosca';
 import { SalvarNoHistorico } from '../components/SalvarNoHistorico';
 import { SeletorCategoria } from '../components/SeletorCategoria';
 import { TabelaCobrancas } from '../components/TabelaCobrancas';
-import { TabelaDespesasFixasDoMes } from '../components/TabelaDespesasFixasDoMes';
+import { TabelaPagamentos } from '../components/TabelaPagamentos';
 import { TagBanco } from '../components/TagBanco';
-import { calcularAgregados, cobrancasPorPessoa, ordenarTransacoes, podeCobrar } from '../lib/agregados';
+import { bancosDeFatura, calcularAgregados, cobrancasPorPessoa, ordenarTransacoes, podeCobrar } from '../lib/agregados';
 import {
   adicionarGanho,
   adicionarGasto,
   alternarBancoPago,
+  alternarCobrancaRecebida,
   definirCobrarDe,
   recategorizar,
   removerGanho,
@@ -479,11 +480,7 @@ export function TelaRelatorio({
               <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
                 Gastos por banco
               </Typography>
-              <GraficoBancos
-                dados={agregados.porBanco}
-                pagos={atual.bancosPagos}
-                onAlternarPago={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
-              />
+              <GraficoBancos dados={agregados.porBanco} />
             </Paper>
           </Box>
 
@@ -591,18 +588,23 @@ export function TelaRelatorio({
           </Box>
 
           {/* --- Cobrar pessoas: gastos de quem usou o cartão ------------ */}
-          <TabelaCobrancas cobrancas={cobrancas} />
+          <TabelaCobrancas
+            cobrancas={cobrancas}
+            recebidas={atual.cobrancasRecebidas}
+            onAlternarRecebida={(pessoa) => setAtual((r) => alternarCobrancaRecebida(r, pessoa))}
+          />
 
-          {/* --- Despesas fixas do mês, com controle de pagamento -------- */}
-          {sessao && mesDoRelatorio && fixasDoMes.length > 0 && (
-            <TabelaDespesasFixasDoMes
-              fixas={fixasDoMes}
-              mes={mesDoRelatorio}
-              pagas={fixasPagas}
-              onAlternar={alternarFixaPaga}
-              erro={erroFixasPagas}
-            />
-          )}
+          {/* --- Pagamentos do mês: fatura de cada banco e despesas fixas ----- */}
+          <TabelaPagamentos
+            bancos={bancosDeFatura(agregadosCompletos.porBanco)}
+            bancosPagos={atual.bancosPagos ?? []}
+            onAlternarBanco={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
+            fixas={sessao ? fixasDoMes : []}
+            fixasPagas={fixasPagas}
+            onAlternarFixa={alternarFixaPaga}
+            erroFixas={erroFixasPagas}
+            mes={mesDoRelatorio}
+          />
 
           {/* --- Parcelamentos --------------------------------------- */}
           {agregados.parcelas.length > 0 && (

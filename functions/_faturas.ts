@@ -41,6 +41,8 @@ export const faturaEntradaSchema = z.object({
     .default([]),
   /** Bancos da fatura marcados como pagos neste mês. */
   bancosPagos: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  /** Pessoas da tabela "Cobrar pessoas" que já pagaram o que deviam neste mês. */
+  cobrancasRecebidas: z.array(z.string().trim().min(1).max(60)).max(100).default([]),
 });
 
 export type FaturaEntrada = z.infer<typeof faturaEntradaSchema>;

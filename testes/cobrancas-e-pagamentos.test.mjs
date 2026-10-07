@@ -1,12 +1,13 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cobrancasPorPessoa, podeCobrar } from '../src/lib/agregados.ts';
+import { bancosDeFatura, cobrancasPorPessoa, podeCobrar } from '../src/lib/agregados.ts';
 import {
   adicionarGanho,
   removerGanho,
   definirCobrarDe,
   alternarBancoPago,
+  alternarCobrancaRecebida,
 } from '../src/lib/editarRelatorio.ts';
 import { faturaEntradaSchema } from '../functions/_faturas.ts';
 import { pagamentoFixaSchema } from '../functions/_despesasFixas.ts';
@@ -83,6 +84,26 @@ describe('banco pago', () => {
   });
 });
 
+describe('já recebi', () => {
+  test('alterna por pessoa sem diferenciar maiúsculas', () => {
+    let r = alternarCobrancaRecebida(relatorioBase(), 'Maria');
+    assert.deepEqual(r.cobrancasRecebidas, ['Maria']);
+    r = alternarCobrancaRecebida(r, 'maria');
+    assert.deepEqual(r.cobrancasRecebidas, []);
+  });
+});
+
+describe('bancos da tabela de pagamentos', () => {
+  test('só entram bancos de fatura, não manuais nem fixas', () => {
+    const lista = [
+      { banco: 'Nubank', total: 10, fracao: 0.5, quantidade: 1 },
+      { banco: 'Manuais e fixas', total: 5, fracao: 0.25, quantidade: 1 },
+      { banco: 'Banco não informado', total: 5, fracao: 0.25, quantidade: 1 },
+    ];
+    assert.deepEqual(bancosDeFatura(lista).map((b) => b.banco), ['Nubank']);
+  });
+});
+
 describe('validação do servidor', () => {
   const base = {
     competencia: '2026-07',
@@ -93,15 +114,18 @@ describe('validação do servidor', () => {
     const sem = faturaEntradaSchema.parse(base);
     assert.deepEqual(sem.bancosPagos, []);
     assert.deepEqual(sem.ganhos, []);
+    assert.deepEqual(sem.cobrancasRecebidas, []);
 
     const com = faturaEntradaSchema.parse({
       ...base,
       transacoes: [{ ...base.transacoes[0], cobrarDe: ' Maria ' }],
       bancosPagos: ['Nubank'],
+      cobrancasRecebidas: ['Maria'],
       ganhos: [{ descricao: 'Salário', valor: 5000 }],
     });
     assert.equal(com.transacoes[0].cobrarDe, 'Maria');
     assert.deepEqual(com.bancosPagos, ['Nubank']);
+    assert.deepEqual(com.cobrancasRecebidas, ['Maria']);
   });
 
   test('rejeita nome de pessoa vazio ou enorme', () => {

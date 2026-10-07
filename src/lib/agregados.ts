@@ -186,3 +186,10 @@ export function cobrancasPorPessoa(transacoes: Transacao[]): CobrancaDaPessoa[] 
     }))
     .sort((a, b) => b.total - a.total);
 }
+
+/** Bancos que representam uma fatura de verdade (fora gastos manuais, fixas e "não informado"). */
+export function bancosDeFatura(porBanco: BancoAgregado[]): BancoAgregado[] {
+  return porBanco.filter(
+    (b) => b.banco !== BANCO_AVULSO && b.banco !== BANCO_NAO_INFORMADO
+  );
+}

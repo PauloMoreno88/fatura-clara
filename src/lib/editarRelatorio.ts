@@ -114,3 +114,18 @@ export function alternarBancoPago(relatorio: Relatorio, banco: string): Relatori
       : [...atuais, banco],
   };
 }
+
+/** Marca (ou desmarca) que a pessoa já pagou o que devia. Nomes comparam sem diferenciar maiúsculas. */
+export function alternarCobrancaRecebida(
+  relatorio: Relatorio,
+  pessoa: string
+): Relatorio {
+  const atuais = relatorio.cobrancasRecebidas ?? [];
+  const igual = (a: string) => a.toLowerCase() === pessoa.toLowerCase();
+  return {
+    ...relatorio,
+    cobrancasRecebidas: atuais.some(igual)
+      ? atuais.filter((a) => !igual(a))
+      : [...atuais, pessoa],
+  };
+}

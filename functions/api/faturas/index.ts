@@ -64,7 +64,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
 
   const validado = faturaEntradaSchema.safeParse(corpo);
   if (!validado.success) return responderJson(400, { erro: 'entrada-invalida' });
-  const { competencia, transacoes, ganhos, bancosPagos } = validado.data;
+  const { competencia, transacoes, ganhos, bancosPagos, cobrancasRecebidas } = validado.data;
 
   const db = env.DB;
   const agora = new Date().toISOString();
@@ -83,8 +83,8 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       .bind(usuarioId, competencia),
     db
       .prepare(
-        `INSERT INTO "fatura" ("id","userId","mesRef","totalCentavos","ganhos","bancosPagos","criadoEm","atualizadoEm")
-         VALUES (?,?,?,?,?,?,?,?)`
+        `INSERT INTO "fatura" ("id","userId","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm")
+         VALUES (?,?,?,?,?,?,?,?,?)`
       )
       .bind(
         faturaId,
@@ -93,6 +93,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
         totalEmCentavos(transacoes),
         JSON.stringify(ganhos),
         JSON.stringify(bancosPagos),
+        JSON.stringify(cobrancasRecebidas),
         agora,
         agora
       ),

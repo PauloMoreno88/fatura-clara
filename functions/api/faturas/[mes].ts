@@ -27,10 +27,10 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const fatura = await env.DB.prepare(
-    `SELECT "id", "ganhos", "bancosPagos" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`
+    `SELECT "id", "ganhos", "bancosPagos", "cobrancasRecebidas" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`
   )
     .bind(usuarioId, mes)
-    .first<{ id: string; ganhos: string; bancosPagos: string }>();
+    .first<{ id: string; ganhos: string; bancosPagos: string; cobrancasRecebidas: string }>();
   if (!fatura) return responderJson(404, { erro: 'nao-encontrada' });
 
   const { results } = await env.DB.prepare(
@@ -79,12 +79,20 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
     // Idem: sem a marcação de pagos, o resto da fatura continua abrindo.
   }
 
+  let cobrancasRecebidas: unknown = [];
+  try {
+    cobrancasRecebidas = JSON.parse(fatura.cobrancasRecebidas);
+  } catch {
+    // Idem.
+  }
+
   return responderJson(200, {
     competencia: mes,
     totalGasto: transacoes.reduce((soma, t) => soma + t.valor, 0),
     transacoes,
     ganhos,
     bancosPagos,
+    cobrancasRecebidas,
   });
 };
 

@@ -21,9 +21,9 @@ export const onRequestGet = async ({
   const [usuario, faturas, transacoes, fixas, fixasPagas] = await Promise.all([
     db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
     db
-      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
+      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
       .bind(usuarioId)
-      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; criadoEm: string; atualizadoEm: string }>(),
+      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string }>(),
     db
       .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal" FROM "transacao" WHERE "userId" = ?`)
       .bind(usuarioId)
@@ -55,9 +55,11 @@ export const onRequestGet = async ({
     faturas: faturas.results.map((f) => {
       let ganhos: unknown = [];
       let bancosPagos: unknown = [];
+      let cobrancasRecebidas: unknown = [];
       try {
         ganhos = JSON.parse(f.ganhos);
         bancosPagos = JSON.parse(f.bancosPagos);
+        cobrancasRecebidas = JSON.parse(f.cobrancasRecebidas);
       } catch {
         // Coluna corrompida não impede a exportação do resto.
       }
@@ -66,6 +68,7 @@ export const onRequestGet = async ({
         total: deCentavos(f.totalCentavos),
         ganhos,
         bancosPagos,
+        cobrancasRecebidas,
         salvaEm: f.criadoEm,
         atualizadaEm: f.atualizadoEm,
         transacoes: transacoes.results

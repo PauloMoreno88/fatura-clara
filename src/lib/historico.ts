@@ -60,6 +60,7 @@ const relatorioSalvoSchema = z.object({
   ),
   ganhos: z.array(z.object({ descricao: z.string(), valor: z.number() })),
   bancosPagos: z.array(z.string()).default([]),
+  cobrancasRecebidas: z.array(z.string()).default([]),
 });
 
 /** Chamada à API autenticada (cookie de sessão). Traduz falhas em `FalhaNoHistorico`. */
@@ -121,6 +122,7 @@ export async function salvarFatura(relatorio: Relatorio, competencia: string): P
         })),
       ganhos: relatorio.ganhos,
       bancosPagos: relatorio.bancosPagos ?? [],
+      cobrancasRecebidas: relatorio.cobrancasRecebidas ?? [],
     }),
   });
 }

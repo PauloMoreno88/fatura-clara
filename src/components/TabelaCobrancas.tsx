@@ -1,5 +1,7 @@
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlined';
 import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -13,8 +15,23 @@ import type { CobrancaDaPessoa } from '../lib/agregados';
  * "Cobrar pessoas": o que outras pessoas gastaram no cartão, agrupado por quem deve.
  * Só lista os gastos marcados na listagem; o total da fatura não muda.
  */
-export function TabelaCobrancas({ cobrancas }: { cobrancas: CobrancaDaPessoa[] }) {
+export function TabelaCobrancas({
+  cobrancas,
+  recebidas = [],
+  onAlternarRecebida,
+}: {
+  cobrancas: CobrancaDaPessoa[];
+  /** Pessoas que já pagaram o que deviam. */
+  recebidas?: readonly string[];
+  onAlternarRecebida?: (pessoa: string) => void;
+}) {
+  const jaRecebeu = (pessoa: string) =>
+    recebidas.some((r) => r.toLowerCase() === pessoa.toLowerCase());
   const totalGeral = cobrancas.reduce((soma, c) => soma + c.total, 0);
+  const totalRecebido = cobrancas
+    .filter((c) => jaRecebeu(c.pessoa))
+    .reduce((soma, c) => soma + c.total, 0);
+  const aReceber = totalGeral - totalRecebido;
 
   return (
     <Paper sx={{ mt: 3, overflow: 'hidden' }}>
@@ -65,9 +82,35 @@ export function TabelaCobrancas({ cobrancas }: { cobrancas: CobrancaDaPessoa[] }
                   >
                     {c.pessoa}
                   </Typography>
-                  <Typography sx={{ ...dinheiro, fontSize: 16, flexShrink: 0 }}>
+                  <Typography
+                    sx={{
+                      ...dinheiro,
+                      fontSize: 16,
+                      flexShrink: 0,
+                      color: jaRecebeu(c.pessoa) ? '#1A6B3E' : undefined,
+                    }}
+                  >
                     {formatarBrl(c.total)}
                   </Typography>
+                  {onAlternarRecebida && (
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={jaRecebeu(c.pessoa)}
+                          onChange={() => onAlternarRecebida(c.pessoa)}
+                          sx={{ py: 0 }}
+                        />
+                      }
+                      label="Já recebi"
+                      sx={{
+                        mr: 0,
+                        flexShrink: 0,
+                        '& .MuiFormControlLabel-label': { fontSize: 13, fontWeight: 600 },
+                        '@media print': { display: 'none' },
+                      }}
+                    />
+                  )}
                 </Box>
                 <Stack
                   component="ul"
@@ -123,10 +166,12 @@ export function TabelaCobrancas({ cobrancas }: { cobrancas: CobrancaDaPessoa[] }
             }}
           >
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-              Total a receber
+              {totalRecebido > 0
+                ? `Recebido ${formatarBrl(totalRecebido)} de ${formatarBrl(totalGeral)} · falta receber`
+                : 'Total a receber'}
             </Typography>
             <Typography sx={{ ...dinheiro, fontSize: 19 }}>
-              {formatarBrl(totalGeral)}
+              {formatarBrl(aReceber)}
             </Typography>
           </Box>
         </>
