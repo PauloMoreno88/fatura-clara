@@ -83,6 +83,7 @@ import type { Categoria, Relatorio, Transacao } from '../types';
 export function TelaRelatorio({
   relatorio,
   arquivosNaoReconhecidos = [],
+  semCategoria = 0,
   onRecomecar,
   rotuloVoltar = 'Voltar ao início',
   onAlteracoesPendentes,
@@ -90,6 +91,8 @@ export function TelaRelatorio({
 }: {
   relatorio: Relatorio;
   arquivosNaoReconhecidos?: string[];
+  /** Gastos que ficaram em "Outros" porque a categorização estava fora do ar. */
+  semCategoria?: number;
   onRecomecar: () => void;
   /** Texto do botão de voltar ('Voltar ao painel' para quem está logado). */
   rotuloVoltar?: string;
@@ -106,6 +109,7 @@ export function TelaRelatorio({
   const [dialogoAberto, setDialogoAberto] = useState(false);
   // Gastos que a pessoa oculta para simular a economia. Só em memória, nunca salvo.
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(new Set());
+  const [avisoSemCategoria, setAvisoSemCategoria] = useState(true);
   // Último gasto apagado, para o "Desfazer".
   const [apagado, setApagado] = useState<{ transacao: Transacao; indice: number } | null>(null);
   // Gasto cujo "cobrar de" está sendo editado no diálogo.
@@ -270,6 +274,20 @@ export function TelaRelatorio({
                   <strong>manualmente</strong> se quiser incluí-los.
                 </>
               )}
+            </Alert>
+          )}
+
+          {/* --- Categorização fora do ar: o relatório abriu assim mesmo --- */}
+          {semCategoria > 0 && avisoSemCategoria && (
+            <Alert
+              severity="info"
+              onClose={() => setAvisoSemCategoria(false)}
+              sx={{ mb: 2, '@media print': { display: 'none' } }}
+            >
+              O serviço que sugere as categorias está sobrecarregado agora, então{' '}
+              {semCategoria === 1 ? '1 gasto ficou' : `${semCategoria} gastos ficaram`} em{' '}
+              <strong>Outros</strong>. Você pode trocar a categoria de cada um na lista abaixo, ou
+              analisar a fatura de novo daqui a pouco.
             </Alert>
           )}
 

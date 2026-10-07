@@ -25,6 +25,44 @@ export const MAX_CHARS_POR_DESCRICAO = 160;
  */
 export const MODELO_PADRAO = 'gemini-flash-lite-latest';
 
+/**
+ * Outro alias, usado nas novas tentativas: quando um modelo está sobrecarregado ("high
+ * demand", 503), o outro costuma responder. Também é `-latest`, nunca versão fixa.
+ */
+export const MODELO_ALTERNATIVO = 'gemini-flash-latest';
+
+/** Pausa antes de cada nova tentativa (a primeira chamada não espera). */
+export const ESPERAS_ENTRE_TENTATIVAS_MS = [1_000, 2_500];
+
+/** Status que valem nova tentativa: limite de uso ou instabilidade momentânea do Gemini. */
+export const STATUS_COM_NOVA_TENTATIVA = new Set([429, 500, 502, 503, 504]);
+
+/** Modelo de cada tentativa: a primeira usa o configurado; as seguintes alternam com o outro alias. */
+export function modeloDaTentativa(principal: string, tentativa: number): string {
+  if (tentativa % 2 === 0) return principal;
+  return principal === MODELO_ALTERNATIVO ? MODELO_PADRAO : MODELO_ALTERNATIVO;
+}
+
+/**
+ * Chama `tentar` até dar certo, com uma pausa entre as tentativas. Só repete quando
+ * `deveRepetir(erro)`; qualquer outro erro, ou o último, sobe para quem chamou.
+ */
+export async function comNovasTentativas<T>(
+  tentar: (tentativa: number) => Promise<T>,
+  deveRepetir: (erro: unknown) => boolean,
+  esperas: readonly number[] = ESPERAS_ENTRE_TENTATIVAS_MS,
+  esperar: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+): Promise<T> {
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      return await tentar(tentativa);
+    } catch (erro) {
+      if (tentativa >= esperas.length || !deveRepetir(erro)) throw erro;
+      await esperar(esperas[tentativa]);
+    }
+  }
+}
+
 export function urlGemini(modelo: string): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
 }

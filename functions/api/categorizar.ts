@@ -1,5 +1,8 @@
 import {
   MODELO_PADRAO,
+  STATUS_COM_NOVA_TENTATIVA,
+  comNovasTentativas,
+  modeloDaTentativa,
   PADRAO_MAX_CHARS_ENTRADA,
   PADRAO_MAX_TRANSACOES,
   TIMEOUT_MS,
@@ -148,22 +151,29 @@ async function categorizarComGemini(
   return categorias;
 }
 
-/** Status que valem uma segunda tentativa: limite de uso ou instabilidade momentânea do Gemini. */
-const STATUS_COM_NOVA_TENTATIVA = new Set([429, 500, 502, 503, 504]);
-
+/**
+ * Um lote, com até três tentativas quando o Gemini está sobrecarregado ou limitando o uso.
+ * Sobrecarga devolve 503 em menos de um segundo, então as tentativas extras custam pouco;
+ * timeout (25 s) não é repetido.
+ */
 async function categorizarLote(
   descricoes: string[],
   chave: string,
   modelo: string
 ): Promise<Categoria[]> {
   try {
-    return await chamarGemini(descricoes, chave, modelo);
+    return await comNovasTentativas(
+      (tentativa) => chamarGemini(descricoes, chave, modeloDaTentativa(modelo, tentativa)),
+      (erro) => erro instanceof ErroDoGemini && STATUS_COM_NOVA_TENTATIVA.has(erro.status)
+    );
   } catch (erro) {
-    const status = erro instanceof ErroDoGemini ? erro.status : 0;
-    if (!STATUS_COM_NOVA_TENTATIVA.has(status)) throw erro;
-    // Uma única nova tentativa, depois de uma pausa curta.
-    await new Promise((r) => setTimeout(r, 1500));
-    return chamarGemini(descricoes, chave, modelo);
+    // Só o motivo (status HTTP ou tipo do erro), nunca o conteúdo: é o que permite saber se foi
+    // sobrecarga do Gemini (503), chave (403), limite (429) ou timeout.
+    console.error(
+      'lote do gemini falhou:',
+      erro instanceof ErroDoGemini ? `status ${erro.status}` : erro instanceof Error ? erro.name : 'desconhecido'
+    );
+    throw erro;
   }
 }
 

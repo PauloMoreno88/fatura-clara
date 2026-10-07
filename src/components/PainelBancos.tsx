@@ -103,7 +103,7 @@ export function PainelBancos({
 
     setLendo(true);
     try {
-      const { relatorio: novo, arquivosNaoReconhecidos } = await onAnalisarArquivos(
+      const { relatorio: novo, arquivosNaoReconhecidos, semCategoria } = await onAnalisarArquivos(
         trocar ? validos.slice(0, 1) : validos
       );
       const resultado = incluirFaturas(relatorioAtual.current, novo, { trocar });
@@ -128,6 +128,10 @@ export function PainelBancos({
       }
       if (arquivosNaoReconhecidos.length > 0)
         partes.push(`Não reconhecemos ${listar(arquivosNaoReconhecidos)}.`);
+      if (semCategoria > 0)
+        partes.push(
+          `O serviço de categorias está sobrecarregado, então ${semCategoria === 1 ? '1 gasto ficou' : `${semCategoria} gastos ficaram`} em Outros; troque a categoria na lista se quiser.`
+        );
       setAviso({ tipo: 'success', texto: partes.join(' ') });
     } catch (erro) {
       setAviso({ tipo: 'error', texto: mensagemDeFalha(erro) });

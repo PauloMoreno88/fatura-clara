@@ -17,6 +17,11 @@ export interface ResultadoGeracao {
   analises: AnaliseDaFatura[];
   /** Nomes dos arquivos que não foram reconhecidos por nenhum parser. */
   arquivosNaoReconhecidos: string[];
+  /**
+   * Quantos gastos ficaram em "Outros" porque o serviço de categorização estava fora do ar.
+   * O relatório abre assim mesmo; a pessoa recategoriza se quiser. Zero = tudo categorizado.
+   */
+  semCategoria: number;
 }
 
 export type MotivoFalhaGeracao =
@@ -112,6 +117,7 @@ export async function gerarRelatorio(
     }
   }
 
+  let semCategoria = 0;
   if (desconhecidas.length > 0) {
     let categorias: Categoria[];
     try {
@@ -120,10 +126,12 @@ export async function gerarRelatorio(
       if (erro instanceof FalhaNaApi) {
         if (erro.motivo === 'limite-atingido') throw new FalhaNaGeracao('limite-atingido');
         if (erro.motivo === 'verificacao') throw new FalhaNaGeracao('verificacao');
-        if (erro.motivo === 'rede' || erro.motivo === 'indisponivel')
-          throw new FalhaNaGeracao('servico-indisponivel');
       }
-      throw new FalhaNaGeracao('inesperado');
+      if (!(erro instanceof FalhaNaApi)) throw new FalhaNaGeracao('inesperado');
+      // Serviço fora do ar ou sem rede: a fatura já foi lida, então o relatório sai assim
+      // mesmo, com essas descrições em "Outros" (ver `semCategoria`).
+      categorias = desconhecidas.map(() => 'Outros');
+      semCategoria = desconhecidas.length;
     }
     desconhecidas.forEach((descricao, i) => {
       categoriaPorDescricao.set(descricao, categorias[i] ?? 'Outros');
@@ -136,5 +144,11 @@ export async function gerarRelatorio(
   const relatorios = analises.map((a) => montarRelatorio(a.extracao, categoriaPorDescricao));
   const relatorio = relatorios.length === 1 ? relatorios[0] : mesclarRelatorios(relatorios);
 
-  return { relatorio, analises, arquivosNaoReconhecidos };
+  // `semCategoria` conta descrições; na tela interessa quantos gastos ficaram sem categoria.
+  if (semCategoria > 0) {
+    const semCategoriaDescricoes = new Set(desconhecidas);
+    semCategoria = relatorio.transacoes.filter((t) => semCategoriaDescricoes.has(t.descricao)).length;
+  }
+
+  return { relatorio, analises, arquivosNaoReconhecidos, semCategoria };
 }

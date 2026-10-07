@@ -2,7 +2,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  MODELO_ALTERNATIVO,
+  MODELO_PADRAO,
   categorizarEmLotes,
+  comNovasTentativas,
+  modeloDaTentativa,
   dividirEmLotes,
   LOTES_EM_PARALELO,
   TAMANHO_DO_LOTE,
@@ -111,5 +115,69 @@ describe('limites configurados', () => {
   test('um lote cabe folgado no tempo limite (pior caso medido: ~0,6 s por item)', () => {
     assert.ok(TAMANHO_DO_LOTE * 600 < TIMEOUT_MS, 'o lote precisa caber no timeout');
     assert.ok(LOTES_EM_PARALELO >= 4);
+  });
+});
+
+describe('novas tentativas quando o Gemini está sobrecarregado', () => {
+  const semEspera = () => Promise.resolve();
+  const sobrecarga = Object.assign(new Error('503'), { status: 503 });
+  const repetirSe503 = (erro) => erro.status === 503;
+
+  test('sobrecarga momentânea: tenta de novo e devolve o resultado', async () => {
+    let chamadas = 0;
+    const r = await comNovasTentativas(
+      async () => {
+        chamadas++;
+        if (chamadas < 3) throw sobrecarga;
+        return 'ok';
+      },
+      repetirSe503,
+      [1, 1],
+      semEspera
+    );
+    assert.equal(r, 'ok');
+    assert.equal(chamadas, 3);
+  });
+
+  test('desiste depois da última tentativa e sobe o erro', async () => {
+    let chamadas = 0;
+    await assert.rejects(
+      comNovasTentativas(
+        async () => {
+          chamadas++;
+          throw sobrecarga;
+        },
+        repetirSe503,
+        [1, 1],
+        semEspera
+      ),
+      sobrecarga
+    );
+    assert.equal(chamadas, 3);
+  });
+
+  test('erro que não vale repetir (ex.: chave inválida) sobe na hora', async () => {
+    let chamadas = 0;
+    const chave = Object.assign(new Error('403'), { status: 403 });
+    await assert.rejects(
+      comNovasTentativas(
+        async () => {
+          chamadas++;
+          throw chave;
+        },
+        repetirSe503,
+        [1, 1],
+        semEspera
+      )
+    );
+    assert.equal(chamadas, 1);
+  });
+
+  test('as tentativas alternam entre os dois aliases -latest', () => {
+    assert.equal(modeloDaTentativa(MODELO_PADRAO, 0), MODELO_PADRAO);
+    assert.equal(modeloDaTentativa(MODELO_PADRAO, 1), MODELO_ALTERNATIVO);
+    assert.equal(modeloDaTentativa(MODELO_PADRAO, 2), MODELO_PADRAO);
+    assert.equal(modeloDaTentativa(MODELO_ALTERNATIVO, 1), MODELO_PADRAO);
+    assert.ok(MODELO_ALTERNATIVO.endsWith('-latest'));
   });
 });

@@ -69,6 +69,8 @@ export default function App() {
   const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
   const [analises, setAnalises] = useState<AnaliseDaFatura[]>([]);
   const [arquivosNaoReconhecidos, setArquivosNaoReconhecidos] = useState<string[]>([]);
+  // Gastos que ficaram em "Outros" porque a categorização estava fora do ar.
+  const [semCategoria, setSemCategoria] = useState(0);
 
   const { containerRef, obterToken } = useTurnstile();
 
@@ -99,6 +101,7 @@ export default function App() {
     setRelatorio(null);
     setAnalises([]);
     setArquivosNaoReconhecidos([]);
+    setSemCategoria(0);
     setEtapaDoProcessamento(0);
     setEtapa('inicial');
   }
@@ -120,6 +123,7 @@ export default function App() {
     setRelatorio(salvo);
     setAnalises([]);
     setArquivosNaoReconhecidos([]);
+    setSemCategoria(0);
     setEtapa('relatorio');
   }
 
@@ -138,6 +142,7 @@ export default function App() {
       setRelatorio(resultado.relatorio);
       setAnalises(resultado.analises);
       setArquivosNaoReconhecidos(resultado.arquivosNaoReconhecidos);
+      setSemCategoria(resultado.semCategoria);
       // Não abre o relatório já: a tela de processamento termina a animação e avisa.
       setConcluido(true);
     } catch (erro) {
@@ -188,6 +193,7 @@ export default function App() {
           <TelaRelatorio
             relatorio={relatorio}
             arquivosNaoReconhecidos={arquivosNaoReconhecidos}
+            semCategoria={semCategoria}
             onRecomecar={() => protegerSaida(recomecar)}
             rotuloVoltar={logado ? 'Voltar ao painel' : 'Voltar ao início'}
             onAlteracoesPendentes={aoMudarPendencia}
