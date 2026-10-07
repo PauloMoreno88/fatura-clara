@@ -32,3 +32,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function idValido(texto: unknown): texto is string {
   return typeof texto === 'string' && UUID.test(texto);
 }
+
+/** Marca (ou desmarca) uma despesa fixa como paga em um mês. */
+export const pagamentoFixaSchema = z.object({
+  despesaId: z.string().refine(idValido),
+  mes: mesSchema,
+  pago: z.boolean(),
+});
+
+export function mesDePagamentoValido(texto: unknown): texto is string {
+  return typeof texto === 'string' && mesSchema.safeParse(texto).success;
+}

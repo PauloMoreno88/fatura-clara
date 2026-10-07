@@ -54,10 +54,12 @@ const relatorioSalvoSchema = z.object({
       categoria: categoriaSchema,
       origem: z.enum(['fatura', 'manual', 'estorno']),
       banco: z.string().optional(),
+      cobrarDe: z.string().optional(),
       parcelamento: z.object({ parcelaAtual: z.number(), parcelaTotal: z.number() }).optional(),
     })
   ),
   ganhos: z.array(z.object({ descricao: z.string(), valor: z.number() })),
+  bancosPagos: z.array(z.string()).default([]),
 });
 
 /** Chamada à API autenticada (cookie de sessão). Traduz falhas em `FalhaNoHistorico`. */
@@ -107,16 +109,18 @@ export async function salvarFatura(relatorio: Relatorio, competencia: string): P
       // Despesas fixas só existem na tela; a comparação soma as regras à parte.
       transacoes: relatorio.transacoes
         .filter((t) => t.origem !== 'fixa')
-        .map(({ descricao, valor, data, categoria, origem, banco, parcelamento }) => ({
-        descricao,
-        valor,
-        data,
-        categoria,
-        origem,
-        banco,
-        parcelamento,
-      })),
+        .map(({ descricao, valor, data, categoria, origem, banco, cobrarDe, parcelamento }) => ({
+          descricao,
+          valor,
+          data,
+          categoria,
+          origem,
+          banco,
+          cobrarDe,
+          parcelamento,
+        })),
       ganhos: relatorio.ganhos,
+      bancosPagos: relatorio.bancosPagos ?? [],
     }),
   });
 }

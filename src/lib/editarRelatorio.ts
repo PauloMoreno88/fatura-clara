@@ -1,4 +1,4 @@
-import type { Categoria, Relatorio, Transacao } from '../types';
+import type { Categoria, Ganho, Relatorio, Transacao } from '../types';
 
 /**
  * Edições do relatório, TODAS em memória (seção 5, passo 6).
@@ -63,4 +63,54 @@ export function removerTransacao(relatorio: Relatorio, id: string): Relatorio {
 export function definirRenda(relatorio: Relatorio, valor: number | null): Relatorio {
   const ganhos = valor && valor > 0 ? [{ descricao: 'Renda do mês', valor }] : [];
   return { ...relatorio, ganhos };
+}
+
+/** Adiciona um ganho (salário, extra, freela...) à lista do mês. */
+export function adicionarGanho(relatorio: Relatorio, ganho: Ganho): Relatorio {
+  return {
+    ...relatorio,
+    ganhos: [
+      ...relatorio.ganhos,
+      { descricao: ganho.descricao.trim(), valor: ganho.valor },
+    ],
+  };
+}
+
+/** Remove o ganho na posição `indice`. */
+export function removerGanho(relatorio: Relatorio, indice: number): Relatorio {
+  return { ...relatorio, ganhos: relatorio.ganhos.filter((_, i) => i !== indice) };
+}
+
+/**
+ * Marca (ou desmarca) um gasto como "usado por outra pessoa". Nome vazio limpa a marca.
+ * O total não muda: o gasto continua na fatura, só passa a aparecer também na lista de cobranças.
+ */
+export function definirCobrarDe(
+  relatorio: Relatorio,
+  id: string,
+  pessoa: string | null
+): Relatorio {
+  const digitado = pessoa?.trim() ?? '';
+  // Mesmo nome com outra caixa ("maria" / "Maria") reaproveita a grafia já usada.
+  const nome =
+    relatorio.transacoes.find(
+      (t) => t.cobrarDe && t.cobrarDe.toLowerCase() === digitado.toLowerCase()
+    )?.cobrarDe ?? digitado;
+  const transacoes = relatorio.transacoes.map((t) => {
+    if (t.id !== id) return t;
+    const { cobrarDe: _antigo, ...resto } = t;
+    return nome ? { ...resto, cobrarDe: nome } : resto;
+  });
+  return comTotalAtualizado(relatorio, transacoes);
+}
+
+/** Marca (ou desmarca) um banco da fatura como pago. */
+export function alternarBancoPago(relatorio: Relatorio, banco: string): Relatorio {
+  const atuais = relatorio.bancosPagos ?? [];
+  return {
+    ...relatorio,
+    bancosPagos: atuais.includes(banco)
+      ? atuais.filter((b) => b !== banco)
+      : [...atuais, banco],
+  };
 }

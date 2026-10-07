@@ -4,6 +4,8 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutlined';
 import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
@@ -30,6 +32,8 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
+import { CartaoDeGanhos } from '../components/CartaoDeGanhos';
+import { DialogoCobrarPessoa } from '../components/DialogoCobrarPessoa';
 import { DialogoNovoGasto } from '../components/DialogoNovoGasto';
 import { EspacoPublicidade } from '../components/EspacoPublicidade';
 import { GraficoBancos } from '../components/GraficoBancos';
@@ -37,18 +41,22 @@ import { DicaDoGasto } from '../components/DicaDoGasto';
 import { GraficoRosca } from '../components/GraficoRosca';
 import { SalvarNoHistorico } from '../components/SalvarNoHistorico';
 import { SeletorCategoria } from '../components/SeletorCategoria';
+import { TabelaCobrancas } from '../components/TabelaCobrancas';
+import { TabelaDespesasFixasDoMes } from '../components/TabelaDespesasFixasDoMes';
 import { TagBanco } from '../components/TagBanco';
-import { calcularAgregados, ordenarTransacoes } from '../lib/agregados';
+import { calcularAgregados, cobrancasPorPessoa, ordenarTransacoes, podeCobrar } from '../lib/agregados';
 import {
+  adicionarGanho,
   adicionarGasto,
-  definirRenda,
+  alternarBancoPago,
+  definirCobrarDe,
   recategorizar,
+  removerGanho,
   removerTransacao,
 } from '../lib/editarRelatorio';
 import { exportarExcel } from '../lib/exportarExcel';
 import { CORES_CATEGORIA } from '../lib/cores';
 import {
-  converterValorBr,
   formatarBrl,
   formatarCompetencia,
   formatarDiaMes,
@@ -60,6 +68,7 @@ import { useSession } from '../lib/authCliente';
 import { localDoSeletorDeMes } from '../lib/mesDoRelatorio';
 import { aplicarOcultos, podeOcultar } from '../lib/simulacao';
 import { useDespesasFixas } from '../lib/useDespesasFixas';
+import { useFixasPagas } from '../lib/useFixasPagas';
 import { useNumeroAnimado } from '../lib/useNumeroAnimado';
 import { cores, dinheiro } from '../theme/theme';
 import type { Agregados, CategoriaAgregada, OrdemTransacao } from '../lib/agregados';
@@ -85,8 +94,8 @@ export function TelaRelatorio({
   const [dialogoAberto, setDialogoAberto] = useState(false);
   // Gastos que a pessoa oculta para simular a economia. Só em memória, nunca salvo.
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(new Set());
-  const [rendaTexto, setRendaTexto] = useState('');
-  const [erroRenda, setErroRenda] = useState<string | undefined>();
+  // Gasto cujo "cobrar de" está sendo editado no diálogo.
+  const [emCobranca, setEmCobranca] = useState<Transacao | null>(null);
 
   // Despesas fixas do mês: só para quem está logado e quando o mês da fatura é conhecido.
   // Existem apenas na tela — nunca vão junto no "Salvar no histórico" (a comparação as soma à parte).
@@ -105,6 +114,12 @@ export function TelaRelatorio({
     () => (mesDoRelatorio ? comoTransacoes(regrasFixas, mesDoRelatorio) : []),
     [regrasFixas, mesDoRelatorio]
   );
+  const {
+    pagas: fixasPagas,
+    alternar: alternarFixaPaga,
+    erro: erroFixasPagas,
+  } = useFixasPagas(sessao ? mesDoRelatorio : undefined);
+  const cobrancas = useMemo(() => cobrancasPorPessoa(atual.transacoes), [atual.transacoes]);
   const totalFixas = useMemo(
     () => fixasDoMes.reduce((soma, t) => soma + t.valor, 0),
     [fixasDoMes]
@@ -142,15 +157,6 @@ export function TelaRelatorio({
       if (!novo.delete(id)) novo.add(id);
       return novo;
     });
-  }
-
-  function aoMudarRenda(texto: string) {
-    setRendaTexto(texto);
-    const valor = converterValorBr(texto);
-    setErroRenda(
-      texto.trim() !== '' && valor === null ? 'Use vírgula: ex. 1.500,00' : undefined
-    );
-    setAtual((r) => definirRenda(r, valor));
   }
 
   const botoesExportar = (
@@ -338,80 +344,13 @@ export function TelaRelatorio({
               alignItems: 'stretch',
             }}
           >
-            {/* --- Card de ganhos --------------------------------------- */}
-            <Paper
-              sx={{
-                p: { xs: '18px 20px', md: '18px 24px' },
-                display: 'flex',
-                alignItems: 'center',
-                gap: 3,
-                flexWrap: 'wrap',
-                '@media print': { display: 'none' },
-              }}
-            >
-              <Box sx={{ flex: 1, minWidth: 200 }}>
-                <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 0.25 }}>
-                  Informe seus ganhos{' '}
-                  <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
-                    (opcional)
-                  </Box>
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Preencha para ver quanto da renda a fatura comprometeu.
-                </Typography>
-              </Box>
-              <Box>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    height: 44,
-                    border: '1px solid',
-                    borderColor: erroRenda ? 'warning.main' : 'divider',
-                    borderRadius: '10px',
-                    px: 1.75,
-                    minWidth: 190,
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      color: 'text.secondary',
-                      fontWeight: 600,
-                      fontSize: 15,
-                      mr: 0.75,
-                    }}
-                  >
-                    R$
-                  </Typography>
-                  <Box
-                    component="input"
-                    value={rendaTexto}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      aoMudarRenda(e.target.value)
-                    }
-                    placeholder="0,00"
-                    inputMode="decimal"
-                    sx={{
-                      border: 'none',
-                      outline: 'none',
-                      fontSize: 17,
-                      fontWeight: 700,
-                      width: '100%',
-                      bgcolor: 'transparent',
-                      color: 'text.primary',
-                      fontFamily: 'inherit',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  />
-                </Box>
-                {erroRenda && (
-                  <Typography sx={{ fontSize: 12, color: 'warning.dark', mt: 0.5 }}>
-                    {erroRenda}
-                  </Typography>
-                )}
-              </Box>
-              <ResumoRendaInline agregados={agregados} />
-            </Paper>
+            {/* --- Ganhos: lista de entradas do mês ----------------------- */}
+            <CartaoDeGanhos
+              ganhos={atual.ganhos}
+              onAdicionar={(g) => setAtual((r) => adicionarGanho(r, g))}
+              onRemover={(i) => setAtual((r) => removerGanho(r, i))}
+              resumo={<ResumoRendaInline agregados={agregados} />}
+            />
 
             {/* --- Despesas fixas deste mês ----------------------------- */}
             {(fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)) && (
@@ -540,7 +479,11 @@ export function TelaRelatorio({
               <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
                 Gastos por banco
               </Typography>
-              <GraficoBancos dados={agregados.porBanco} />
+              <GraficoBancos
+                dados={agregados.porBanco}
+                pagos={atual.bancosPagos}
+                onAlternarPago={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
+              />
             </Paper>
           </Box>
 
@@ -640,11 +583,26 @@ export function TelaRelatorio({
                       setAtual((r) => recategorizar(r, id, cat))
                     }
                     onRemover={(id) => setAtual((r) => removerTransacao(r, id))}
+                    onCobrar={setEmCobranca}
                   />
                 ))}
               </Box>
             </Paper>
           </Box>
+
+          {/* --- Cobrar pessoas: gastos de quem usou o cartão ------------ */}
+          <TabelaCobrancas cobrancas={cobrancas} />
+
+          {/* --- Despesas fixas do mês, com controle de pagamento -------- */}
+          {sessao && mesDoRelatorio && fixasDoMes.length > 0 && (
+            <TabelaDespesasFixasDoMes
+              fixas={fixasDoMes}
+              mes={mesDoRelatorio}
+              pagas={fixasPagas}
+              onAlternar={alternarFixaPaga}
+              erro={erroFixasPagas}
+            />
+          )}
 
           {/* --- Parcelamentos --------------------------------------- */}
           {agregados.parcelas.length > 0 && (
@@ -757,6 +715,13 @@ export function TelaRelatorio({
         {botoesExportar}
       </Paper>
 
+      <DialogoCobrarPessoa
+        transacao={emCobranca}
+        sugestoes={cobrancas.map((c) => c.pessoa)}
+        onFechar={() => setEmCobranca(null)}
+        onConfirmar={(id, pessoa) => setAtual((r) => definirCobrarDe(r, id, pessoa))}
+      />
+
       <DialogoNovoGasto
         aberto={dialogoAberto}
         onFechar={() => setDialogoAberto(false)}
@@ -823,6 +788,7 @@ function CategoriaAcordeao({
   indice,
   onRecategorizar,
   onRemover,
+  onCobrar,
 }: {
   indice: number;
   grupo: CategoriaAgregada;
@@ -834,6 +800,7 @@ function CategoriaAcordeao({
   abertoPorPadrao: boolean;
   onRecategorizar: (id: string, cat: Categoria) => void;
   onRemover: (id: string) => void;
+  onCobrar: (transacao: Transacao) => void;
 }) {
   const theme = useTheme();
   const telaGrande = useMediaQuery(theme.breakpoints.up('sm'));
@@ -985,6 +952,7 @@ function CategoriaAcordeao({
               onAlternarOculto={onAlternarOculto}
               onRecategorizar={onRecategorizar}
               onRemover={onRemover}
+              onCobrar={onCobrar}
             />
           ))}
         </Stack>
@@ -999,16 +967,19 @@ function LinhaTransacao({
   onAlternarOculto,
   onRecategorizar,
   onRemover,
+  onCobrar,
 }: {
   transacao: Transacao;
   oculto: boolean;
   onAlternarOculto: (id: string) => void;
   onRecategorizar: (id: string, cat: Categoria) => void;
   onRemover: (id: string) => void;
+  onCobrar: (transacao: Transacao) => void;
 }) {
   const diaMes = formatarDiaMes(transacao.data);
   const avulso = transacao.origem === 'manual' || transacao.origem === 'fixa';
   const ocultavel = podeOcultar(transacao);
+  const cobravel = podeCobrar(transacao);
   return (
     <Box
       data-linha-transacao
@@ -1024,11 +995,11 @@ function LinhaTransacao({
         rowGap: 0.75,
         gridTemplateColumns: {
           xs: '40px minmax(0,1fr) auto 32px',
-          md: '44px minmax(0,1fr) 150px 48px 100px 32px 28px',
+          md: '44px minmax(0,1fr) 150px 48px 100px 32px 32px 28px',
         },
         gridTemplateAreas: {
-          xs: '"data desc valor olho" ". extra extra extra"',
-          md: '"data desc cat parc valor olho rem"',
+          xs: '"data desc valor olho" ". extra extra cob"',
+          md: '"data desc cat parc valor olho cob rem"',
         },
       }}
     >
@@ -1094,6 +1065,22 @@ function LinhaTransacao({
                   color: '#1A6B3E',
                   bgcolor: '#E8F5EE',
                   border: '1px solid #9ACFB5',
+                }}
+              />
+            )}
+            {transacao.cobrarDe && (
+              <Chip
+                size="small"
+                icon={<PersonOutlineIcon />}
+                label={transacao.cobrarDe}
+                sx={{
+                  ml: 1,
+                  height: 18,
+                  maxWidth: 140,
+                  fontSize: 10,
+                  bgcolor: '#EEF3FB',
+                  color: '#2C4A7C',
+                  '& .MuiChip-icon': { fontSize: 12, color: 'inherit' },
                 }}
               />
             )}
@@ -1198,6 +1185,35 @@ function LinhaTransacao({
       >
         {formatarBrl(transacao.valor)}
       </Typography>
+      {cobravel ? (
+        <Tooltip
+          title={
+            transacao.cobrarDe
+              ? `Cobrar de ${transacao.cobrarDe} (editar)`
+              : 'Outra pessoa usou meu cartão neste gasto'
+          }
+          enterDelay={400}
+          enterTouchDelay={700}
+        >
+          <IconButton
+            size="small"
+            onClick={() => onCobrar(transacao)}
+            aria-label={`${transacao.cobrarDe ? 'Editar cobrança de' : 'Cobrar de outra pessoa:'} ${transacao.descricao}`}
+            sx={{
+              gridArea: 'cob',
+              justifySelf: 'end',
+              color: transacao.cobrarDe ? '#2C4A7C' : '#9AA4A8',
+              bgcolor: transacao.cobrarDe ? '#EEF3FB' : 'transparent',
+              '&:hover': { color: '#2C4A7C', bgcolor: '#EEF3FB' },
+              '@media print': { display: 'none' },
+            }}
+          >
+            <PersonAddAltOutlinedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Box sx={{ gridArea: 'cob' }} />
+      )}
       {ocultavel ? (
         <Tooltip
           title={

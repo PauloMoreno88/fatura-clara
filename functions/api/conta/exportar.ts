@@ -18,14 +18,14 @@ export const onRequestGet = async ({
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const db = env.DB;
-  const [usuario, faturas, transacoes, fixas] = await Promise.all([
+  const [usuario, faturas, transacoes, fixas, fixasPagas] = await Promise.all([
     db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
     db
-      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
+      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
       .bind(usuarioId)
-      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; criadoEm: string; atualizadoEm: string }>(),
+      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; criadoEm: string; atualizadoEm: string }>(),
     db
-      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","parcelaAtual","parcelaTotal" FROM "transacao" WHERE "userId" = ?`)
+      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal" FROM "transacao" WHERE "userId" = ?`)
       .bind(usuarioId)
       .all<{
         faturaId: string;
@@ -35,6 +35,7 @@ export const onRequestGet = async ({
         categoria: string;
         origem: string;
         banco: string | null;
+        cobrarDe: string | null;
         parcelaAtual: number | null;
         parcelaTotal: number | null;
       }>(),
@@ -42,6 +43,10 @@ export const onRequestGet = async ({
       .prepare(`SELECT "descricao","valorCentavos","categoria","inicioMes","fimMes" FROM "despesaFixa" WHERE "userId" = ? ORDER BY "inicioMes"`)
       .bind(usuarioId)
       .all<{ descricao: string; valorCentavos: number; categoria: string; inicioMes: string; fimMes: string | null }>(),
+    db
+      .prepare(`SELECT p."mesRef", p."pagoEm", d."descricao" FROM "despesaFixaPaga" p JOIN "despesaFixa" d ON d."id" = p."despesaId" WHERE p."userId" = ? ORDER BY p."mesRef"`)
+      .bind(usuarioId)
+      .all<{ mesRef: string; pagoEm: string; descricao: string }>(),
   ]);
 
   const corpo = {
@@ -49,8 +54,10 @@ export const onRequestGet = async ({
     conta: usuario,
     faturas: faturas.results.map((f) => {
       let ganhos: unknown = [];
+      let bancosPagos: unknown = [];
       try {
         ganhos = JSON.parse(f.ganhos);
+        bancosPagos = JSON.parse(f.bancosPagos);
       } catch {
         // Coluna corrompida não impede a exportação do resto.
       }
@@ -58,6 +65,7 @@ export const onRequestGet = async ({
         mes: f.mesRef,
         total: deCentavos(f.totalCentavos),
         ganhos,
+        bancosPagos,
         salvaEm: f.criadoEm,
         atualizadaEm: f.atualizadoEm,
         transacoes: transacoes.results
@@ -69,6 +77,7 @@ export const onRequestGet = async ({
             categoria: t.categoria,
             origem: t.origem,
             banco: t.banco,
+            cobrarDe: t.cobrarDe,
             parcela: t.parcelaAtual && t.parcelaTotal ? `${t.parcelaAtual}/${t.parcelaTotal}` : null,
           })),
       };
@@ -79,6 +88,11 @@ export const onRequestGet = async ({
       categoria: d.categoria,
       inicioMes: d.inicioMes,
       fimMes: d.fimMes,
+    })),
+    despesasFixasPagas: fixasPagas.results.map((p) => ({
+      descricao: p.descricao,
+      mes: p.mesRef,
+      pagoEm: p.pagoEm,
     })),
   };
 

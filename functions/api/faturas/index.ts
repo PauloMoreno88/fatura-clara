@@ -18,10 +18,10 @@ interface Contexto {
   env: EnvAuth;
 }
 
-// SQLite/D1 aceita no máximo 100 parâmetros por comando; com 11 colunas por
-// linha, são 9 transações por INSERT (99 parâmetros).
-const LINHAS_POR_INSERT = 9;
-const COLUNAS_TRANSACAO = 11;
+// SQLite/D1 aceita no máximo 100 parâmetros por comando; com 12 colunas por
+// linha, são 8 transações por INSERT (96 parâmetros).
+const LINHAS_POR_INSERT = 8;
+const COLUNAS_TRANSACAO = 12;
 
 export const onRequestGet = async ({ request, env }: Contexto): Promise<Response> => {
   const usuarioId = await obterUsuarioId(request, env);
@@ -64,7 +64,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
 
   const validado = faturaEntradaSchema.safeParse(corpo);
   if (!validado.success) return responderJson(400, { erro: 'entrada-invalida' });
-  const { competencia, transacoes, ganhos } = validado.data;
+  const { competencia, transacoes, ganhos, bancosPagos } = validado.data;
 
   const db = env.DB;
   const agora = new Date().toISOString();
@@ -83,8 +83,8 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       .bind(usuarioId, competencia),
     db
       .prepare(
-        `INSERT INTO "fatura" ("id","userId","mesRef","totalCentavos","ganhos","criadoEm","atualizadoEm")
-         VALUES (?,?,?,?,?,?,?)`
+        `INSERT INTO "fatura" ("id","userId","mesRef","totalCentavos","ganhos","bancosPagos","criadoEm","atualizadoEm")
+         VALUES (?,?,?,?,?,?,?,?)`
       )
       .bind(
         faturaId,
@@ -92,6 +92,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
         competencia,
         totalEmCentavos(transacoes),
         JSON.stringify(ganhos),
+        JSON.stringify(bancosPagos),
         agora,
         agora
       ),
@@ -110,6 +111,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       t.categoria,
       t.origem,
       t.banco ?? null,
+      t.cobrarDe ?? null,
       t.parcelamento?.parcelaAtual ?? null,
       t.parcelamento?.parcelaTotal ?? null,
     ]);
@@ -117,7 +119,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       db
         .prepare(
           `INSERT INTO "transacao"
-             ("id","faturaId","userId","descricao","valorCentavos","data","categoria","origem","banco","parcelaAtual","parcelaTotal")
+             ("id","faturaId","userId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal")
            VALUES ${marcadores}`
         )
         .bind(...valores)

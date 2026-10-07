@@ -75,10 +75,15 @@ export function calcularAgregados(relatorio: Relatorio): Agregados {
   };
 }
 
-export function agruparPorBanco(transacoes: Transacao[], totalGasto: number): BancoAgregado[] {
+export function agruparPorBanco(
+  transacoes: Transacao[],
+  totalGasto: number
+): BancoAgregado[] {
   const mapa = new Map<string, { total: number; quantidade: number }>();
   for (const t of transacoes) {
-    const chave = t.banco ?? (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO);
+    const chave =
+      t.banco ??
+      (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO);
     const atual = mapa.get(chave) ?? { total: 0, quantidade: 0 };
     atual.total += t.valor;
     atual.quantidade += 1;
@@ -147,4 +152,37 @@ export function ordenarTransacoes(
     if (!b.data) return -1;
     return b.data.localeCompare(a.data);
   });
+}
+
+/** Só gasto de verdade pode ser cobrado de alguém: estorno, valor negativo e despesa fixa não. */
+export function podeCobrar(transacao: Transacao): boolean {
+  return (
+    transacao.origem !== 'estorno' && transacao.origem !== 'fixa' && transacao.valor > 0
+  );
+}
+
+export interface CobrancaDaPessoa {
+  pessoa: string;
+  total: number;
+  transacoes: Transacao[];
+}
+
+/** Gastos marcados como "de outra pessoa", agrupados por quem deve, do maior para o menor valor. */
+export function cobrancasPorPessoa(transacoes: Transacao[]): CobrancaDaPessoa[] {
+  const mapa = new Map<string, Transacao[]>();
+  for (const t of transacoes) {
+    const nome = t.cobrarDe;
+    if (!nome) continue;
+    // Mesmo nome com outra caixa é a mesma pessoa; vale a grafia da primeira marcação.
+    const chave =
+      [...mapa.keys()].find((k) => k.toLowerCase() === nome.toLowerCase()) ?? nome;
+    mapa.set(chave, [...(mapa.get(chave) ?? []), t]);
+  }
+  return [...mapa]
+    .map(([pessoa, lista]) => ({
+      pessoa,
+      total: lista.reduce((soma, t) => soma + t.valor, 0),
+      transacoes: [...lista].sort((a, b) => b.valor - a.valor),
+    }))
+    .sort((a, b) => b.total - a.total);
 }

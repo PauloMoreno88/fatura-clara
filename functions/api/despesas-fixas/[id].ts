@@ -65,6 +65,9 @@ export const onRequestDelete = async ({ request, env, params }: Contexto): Promi
   if (usuarioId === 'config-ausente' || !env.DB) return responderJson(500, { erro: 'config-ausente' });
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
-  await env.DB.prepare(`DELETE FROM "despesaFixa" WHERE "id" = ? AND "userId" = ?`).bind(id, usuarioId).run();
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM "despesaFixaPaga" WHERE "despesaId" = ? AND "userId" = ?`).bind(id, usuarioId),
+    env.DB.prepare(`DELETE FROM "despesaFixa" WHERE "id" = ? AND "userId" = ?`).bind(id, usuarioId),
+  ]);
   return responderJson(200, { ok: true });
 };

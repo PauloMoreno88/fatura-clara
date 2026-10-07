@@ -1,0 +1,123 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { cobrancasPorPessoa, podeCobrar } from '../src/lib/agregados.ts';
+import {
+  adicionarGanho,
+  removerGanho,
+  definirCobrarDe,
+  alternarBancoPago,
+} from '../src/lib/editarRelatorio.ts';
+import { faturaEntradaSchema } from '../functions/_faturas.ts';
+import { pagamentoFixaSchema } from '../functions/_despesasFixas.ts';
+
+function relatorioBase() {
+  return {
+    competencia: '2026-07',
+    totalGasto: 150,
+    ganhos: [],
+    transacoes: [
+      { id: 'a', descricao: 'IFOOD', valor: 40, categoria: 'Alimentação', origem: 'fatura', banco: 'Nubank' },
+      { id: 'b', descricao: 'UBER', valor: 60, categoria: 'Transporte', origem: 'fatura', banco: 'Nubank' },
+      { id: 'c', descricao: 'FARMACIA', valor: 50, categoria: 'Saúde', origem: 'fatura', banco: 'C6 Bank' },
+    ],
+  };
+}
+
+describe('cobrar pessoas', () => {
+  test('marcar um gasto não muda o total e agrupa por pessoa', () => {
+    let r = definirCobrarDe(relatorioBase(), 'a', 'Maria');
+    r = definirCobrarDe(r, 'b', 'maria');
+    r = definirCobrarDe(r, 'c', 'João');
+
+    assert.equal(r.totalGasto, 150);
+    const cobrancas = cobrancasPorPessoa(r.transacoes);
+    assert.deepEqual(
+      cobrancas.map((c) => [c.pessoa, c.total]),
+      [
+        ['Maria', 100],
+        ['João', 50],
+      ]
+    );
+    // "maria" digitada depois reaproveita a grafia da primeira marcação.
+    assert.equal(r.transacoes.find((t) => t.id === 'b').cobrarDe, 'Maria');
+  });
+
+  test('nome vazio remove a marca', () => {
+    const marcado = definirCobrarDe(relatorioBase(), 'a', 'Maria');
+    const limpo = definirCobrarDe(marcado, 'a', '  ');
+    assert.equal('cobrarDe' in limpo.transacoes[0], false);
+    assert.deepEqual(cobrancasPorPessoa(limpo.transacoes), []);
+  });
+
+  test('estorno, valor negativo e despesa fixa não podem ser cobrados', () => {
+    assert.equal(podeCobrar({ origem: 'fatura', valor: 10 }), true);
+    assert.equal(podeCobrar({ origem: 'manual', valor: 10 }), true);
+    assert.equal(podeCobrar({ origem: 'estorno', valor: -10 }), false);
+    assert.equal(podeCobrar({ origem: 'fixa', valor: 10 }), false);
+    assert.equal(podeCobrar({ origem: 'fatura', valor: -5 }), false);
+  });
+});
+
+describe('ganhos', () => {
+  test('adiciona e remove da lista', () => {
+    let r = adicionarGanho(relatorioBase(), { descricao: ' Salário ', valor: 5000 });
+    r = adicionarGanho(r, { descricao: 'Freela', valor: 800 });
+    assert.deepEqual(r.ganhos, [
+      { descricao: 'Salário', valor: 5000 },
+      { descricao: 'Freela', valor: 800 },
+    ]);
+    r = removerGanho(r, 0);
+    assert.deepEqual(r.ganhos, [{ descricao: 'Freela', valor: 800 }]);
+  });
+});
+
+describe('banco pago', () => {
+  test('alterna a marcação', () => {
+    let r = alternarBancoPago(relatorioBase(), 'Nubank');
+    assert.deepEqual(r.bancosPagos, ['Nubank']);
+    r = alternarBancoPago(r, 'C6 Bank');
+    assert.deepEqual(r.bancosPagos, ['Nubank', 'C6 Bank']);
+    r = alternarBancoPago(r, 'Nubank');
+    assert.deepEqual(r.bancosPagos, ['C6 Bank']);
+  });
+});
+
+describe('validação do servidor', () => {
+  const base = {
+    competencia: '2026-07',
+    transacoes: [{ descricao: 'IFOOD', valor: 40, categoria: 'Alimentação', origem: 'fatura' }],
+  };
+
+  test('aceita cobrarDe, ganhos e bancosPagos; padrões vazios quando ausentes', () => {
+    const sem = faturaEntradaSchema.parse(base);
+    assert.deepEqual(sem.bancosPagos, []);
+    assert.deepEqual(sem.ganhos, []);
+
+    const com = faturaEntradaSchema.parse({
+      ...base,
+      transacoes: [{ ...base.transacoes[0], cobrarDe: ' Maria ' }],
+      bancosPagos: ['Nubank'],
+      ganhos: [{ descricao: 'Salário', valor: 5000 }],
+    });
+    assert.equal(com.transacoes[0].cobrarDe, 'Maria');
+    assert.deepEqual(com.bancosPagos, ['Nubank']);
+  });
+
+  test('rejeita nome de pessoa vazio ou enorme', () => {
+    const t = base.transacoes[0];
+    assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [{ ...t, cobrarDe: '  ' }] }).success, false);
+    assert.equal(
+      faturaEntradaSchema.safeParse({ ...base, transacoes: [{ ...t, cobrarDe: 'x'.repeat(61) }] }).success,
+      false
+    );
+  });
+
+  test('pagamento de despesa fixa exige id uuid, mês válido e booleano', () => {
+    const id = crypto.randomUUID();
+    assert.equal(pagamentoFixaSchema.safeParse({ despesaId: id, mes: '2026-09', pago: true }).success, true);
+    assert.equal(pagamentoFixaSchema.safeParse({ despesaId: 'abc', mes: '2026-09', pago: true }).success, false);
+    assert.equal(pagamentoFixaSchema.safeParse({ despesaId: id, mes: '2026-13', pago: true }).success, false);
+    assert.equal(pagamentoFixaSchema.safeParse({ despesaId: id, mes: '2026-09', pago: 'sim' }).success, false);
+  });
+});

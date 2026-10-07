@@ -61,6 +61,8 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `src/lib/editarRelatorio.ts` | Funções puras de edição (recategorizar, renda, gasto manual) |
 | `src/lib/simulacao.ts` | Simulação de economia: `aplicarOcultos` tira os gastos ocultados do relatório (só em memória, nunca salvo); totais, gráficos e parcelamentos usam o relatório simulado, a lista mostra tudo (ocultos riscados) |
 | `src/components/TagBanco.tsx`, `GraficoBancos.tsx`, `DicaDoGasto.tsx` | Tag do banco (bolinha na cor da marca, fundo claro), gráfico de gasto por banco e tooltip do gasto. Cores dos bancos em `lib/cores.ts` (`identidadeDoBanco`) |
+| `src/components/CartaoDeGanhos.tsx`, `TabelaCobrancas.tsx`, `DialogoCobrarPessoa.tsx`, `TabelaDespesasFixasDoMes.tsx` | Lista de ganhos; tabela "Cobrar pessoas" (gastos marcados com `cobrarDe`, agrupados por pessoa); diálogo para marcar o gasto; despesas fixas do mês com "paga" |
+| `functions/api/pagamentos-fixas.ts`, `src/lib/useFixasPagas.ts` | Pagamento de despesa fixa por mês (`GET ?mes=`, `PUT`), gravado na hora, não no "Salvar no histórico" |
 | `src/lib/exportarExcel.ts` | Exportação XLSX via SheetJS (lazy) |
 | `functions/api/categorizar.ts` | Cloudflare Pages Function — rota POST |
 | `functions/_categorizacao.ts` | Lógica pura de categorização (validação, prompt, reconciliação) |
@@ -97,6 +99,8 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 ## Decisões de design — não quebre sem motivo
 
 **Persistência só sob pedido.** Sem login, nada vai para localStorage, servidor ou banco: recarregar descarta tudo. Com login (opcional), só o que a pessoa manda salvar vai ao D1: transações já sem PII, renda informada e despesas fixas. **Nunca** o PDF/CSV nem o texto bruto. Páginas com URL própria: `/privacidade.html` e `/como-funciona.html` (conteúdo estático).
+
+**Cobrança e pagamento.** `Transacao.cobrarDe` (nome de quem usou o cartão) não altera o total; só alimenta a tabela "Cobrar pessoas". `Relatorio.bancosPagos` marca faturas pagas no gráfico por banco. Os dois e a lista de `ganhos` vão no "Salvar no histórico" (migração 0005). Já o pagamento das despesas fixas fica na tabela `despesaFixaPaga` (uma linha por despesa e mês) e é gravado na hora, porque a regra nunca é salva com a fatura.
 
 **Despesas fixas são regras, não linhas.** Cada uma tem `inicioMes`/`fimMes`; o relatório e a comparação as somam na exibição. Elas **nunca** entram no "Salvar no histórico" (senão a comparação contaria em dobro): `origem: 'fixa'` existe só em memória.
 

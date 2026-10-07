@@ -31,6 +31,8 @@ export interface Transacao {
   /** Banco da fatura de onde veio o gasto (ex.: 'Nubank'). Ausente em gastos manuais e despesas fixas. */
   banco?: string;
   categoria: Categoria;
+  /** Nome de quem usou o cartão e deve este valor. Ausente = gasto da própria pessoa. */
+  cobrarDe?: string;
   /** `fixa` = despesa fixa do mês, só exibida; nunca é salva junto com a fatura. */
   origem: 'fatura' | 'manual' | 'estorno' | 'fixa';
   parcelamento?: {
@@ -49,5 +51,7 @@ export interface Relatorio {
   totalGasto: number;
   transacoes: Transacao[];
   ganhos: Ganho[]; // opcional; preenchido pela pessoa
+  /** Bancos da fatura que a pessoa já pagou (nomes iguais ao `banco` das transações). */
+  bancosPagos?: string[];
   saldo?: number; // ganhos - gastos, se ganhos informados
 }

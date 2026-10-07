@@ -22,6 +22,8 @@ const transacaoSchema = z.object({
   categoria: z.enum(CATEGORIAS),
   origem: z.enum(['fatura', 'manual', 'estorno']),
   banco: z.string().trim().min(1).max(40).optional(),
+  /** Quem usou o cartão e deve este valor; ausente = gasto da própria pessoa. */
+  cobrarDe: z.string().trim().min(1).max(60).optional(),
   parcelamento: z
     .object({
       parcelaAtual: z.number().int().min(1).max(999),
@@ -37,6 +39,8 @@ export const faturaEntradaSchema = z.object({
     .array(z.object({ descricao: z.string().max(100), valor: valorSchema }))
     .max(MAX_GANHOS)
     .default([]),
+  /** Bancos da fatura marcados como pagos neste mês. */
+  bancosPagos: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
 });
 
 export type FaturaEntrada = z.infer<typeof faturaEntradaSchema>;

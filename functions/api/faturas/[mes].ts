@@ -27,14 +27,14 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const fatura = await env.DB.prepare(
-    `SELECT "id", "ganhos" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`
+    `SELECT "id", "ganhos", "bancosPagos" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`
   )
     .bind(usuarioId, mes)
-    .first<{ id: string; ganhos: string }>();
+    .first<{ id: string; ganhos: string; bancosPagos: string }>();
   if (!fatura) return responderJson(404, { erro: 'nao-encontrada' });
 
   const { results } = await env.DB.prepare(
-    `SELECT "id","descricao","valorCentavos","data","categoria","origem","banco","parcelaAtual","parcelaTotal"
+    `SELECT "id","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal"
        FROM "transacao" WHERE "faturaId" = ? AND "userId" = ?`
   )
     .bind(fatura.id, usuarioId)
@@ -46,6 +46,7 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
       categoria: string;
       origem: string;
       banco: string | null;
+      cobrarDe: string | null;
       parcelaAtual: number | null;
       parcelaTotal: number | null;
     }>();
@@ -58,6 +59,7 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
     categoria: t.categoria,
     origem: t.origem,
     ...(t.banco ? { banco: t.banco } : {}),
+    ...(t.cobrarDe ? { cobrarDe: t.cobrarDe } : {}),
     ...(t.parcelaAtual && t.parcelaTotal
       ? { parcelamento: { parcelaAtual: t.parcelaAtual, parcelaTotal: t.parcelaTotal } }
       : {}),
@@ -70,11 +72,19 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
     // Coluna corrompida não deve derrubar a tela: segue sem ganhos.
   }
 
+  let bancosPagos: unknown = [];
+  try {
+    bancosPagos = JSON.parse(fatura.bancosPagos);
+  } catch {
+    // Idem: sem a marcação de pagos, o resto da fatura continua abrindo.
+  }
+
   return responderJson(200, {
     competencia: mes,
     totalGasto: transacoes.reduce((soma, t) => soma + t.valor, 0),
     transacoes,
     ganhos,
+    bancosPagos,
   });
 };
 
