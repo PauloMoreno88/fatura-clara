@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
@@ -69,13 +72,21 @@ export function TelaHistorico({
 
   async function apagar(competencia: string) {
     const nome = formatarCompetencia(competencia) ?? competencia;
-    if (!window.confirm(`Apagar a fatura de ${nome} do histórico? Isso não pode ser desfeito.`)) return;
+    if (
+      !window.confirm(
+        `Apagar a fatura de ${nome} do histórico? Isso não pode ser desfeito.`
+      )
+    )
+      return;
     setErroAcao('');
     try {
       await apagarFatura(competencia);
       setEstado((e) =>
         e.tipo === 'pronto'
-          ? { tipo: 'pronto', faturas: e.faturas.filter((f) => f.competencia !== competencia) }
+          ? {
+              tipo: 'pronto',
+              faturas: e.faturas.filter((f) => f.competencia !== competencia),
+            }
           : e
       );
     } catch {
@@ -98,7 +109,9 @@ export function TelaHistorico({
 
       {!isPending && !sessao && (
         <Paper sx={{ p: 3 }}>
-          <Typography sx={{ mb: 2 }}>Entre com o Google para ver as faturas que você salvou.</Typography>
+          <Typography sx={{ mb: 2 }}>
+            Entre com o Google para ver as faturas que você salvou.
+          </Typography>
           <Button variant="contained" onClick={() => void entrarComGoogle()}>
             Entrar com Google
           </Button>
@@ -106,12 +119,15 @@ export function TelaHistorico({
       )}
 
       {sessao && estado.tipo === 'carregando' && <CircularProgress />}
-      {sessao && estado.tipo === 'erro' && <Alert severity="error">{estado.mensagem}</Alert>}
+      {sessao && estado.tipo === 'erro' && (
+        <Alert severity="error">{estado.mensagem}</Alert>
+      )}
 
       {sessao && estado.tipo === 'pronto' && estado.faturas.length === 0 && (
         <Paper sx={{ p: 3 }}>
           <Typography>
-            Nada salvo ainda. Gere um relatório e use <strong>Salvar no histórico</strong>.
+            Nada salvo ainda. Gere um relatório e use <strong>Salvar no histórico</strong>
+            .
           </Typography>
         </Paper>
       )}
@@ -128,17 +144,38 @@ export function TelaHistorico({
             {estado.faturas.map((f) => (
               <Box
                 key={f.competencia}
-                sx={{ px: { xs: 2, sm: 3 }, py: 2, display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 }, flexWrap: 'wrap' }}
+                sx={{
+                  px: { xs: 2, sm: 3 },
+                  py: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: { xs: 1, sm: 2 },
+                  flexWrap: 'wrap',
+                }}
               >
                 <Box sx={{ flex: 1, minWidth: 140 }}>
-                  <Typography sx={{ fontWeight: 650, fontSize: 17 }}>
-                    {inicialMaiuscula(formatarCompetencia(f.competencia) ?? f.competencia)}
-                  </Typography>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <Typography sx={{ fontWeight: 650, fontSize: 17 }}>
+                      {inicialMaiuscula(
+                        formatarCompetencia(f.competencia) ?? f.competencia
+                      )}
+                    </Typography>
+                    <FlagDePagamento pagamentos={f.pagamentos} />
+                  </Box>
                   <Typography variant="body2" color="text.secondary">
                     {f.quantidade} {f.quantidade === 1 ? 'transação' : 'transações'}
                   </Typography>
                 </Box>
-                <Typography sx={{ ...dinheiro, fontSize: 16, minWidth: 110, textAlign: 'right' }}>
+                <Typography
+                  sx={{ ...dinheiro, fontSize: 16, minWidth: 110, textAlign: 'right' }}
+                >
                   {formatarBrl(f.total)}
                 </Typography>
                 <Button
@@ -160,5 +197,27 @@ export function TelaHistorico({
         </Paper>
       )}
     </AreaDaTela>
+  );
+}
+
+/** "Tudo pago" ou quantos itens do mês ainda faltam pagar. Sem itens a pagar, não mostra nada. */
+function FlagDePagamento({ pagamentos }: { pagamentos: ResumoFatura['pagamentos'] }) {
+  if (pagamentos.total === 0) return null;
+  const tudoPago = pagamentos.pagos >= pagamentos.total;
+  return (
+    <Chip
+      size="small"
+      icon={tudoPago ? <CheckCircleOutlineIcon /> : <ScheduleIcon />}
+      label={tudoPago ? 'Tudo pago' : `${pagamentos.pagos} de ${pagamentos.total} pagos`}
+      sx={{
+        height: 22,
+        fontSize: 12,
+        fontWeight: 600,
+        color: tudoPago ? '#1A6B3E' : '#8A6410',
+        bgcolor: tudoPago ? '#E8F5EE' : '#FDF6E7',
+        border: `1px solid ${tudoPago ? '#9ACFB5' : '#F3E3BE'}`,
+        '& .MuiChip-icon': { fontSize: 15, color: 'inherit' },
+      }}
+    />
   );
 }

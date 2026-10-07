@@ -1,4 +1,5 @@
 import { despesaFixaEntradaSchema, MAX_DESPESAS_FIXAS } from '../../_despesasFixas';
+import { recalcularPagamentos } from '../../_pagamentos';
 import { deCentavos, paraCentavos } from '../../_faturas';
 import { obterUsuarioId, origemPermitida, responderJson } from '../../_sessao';
 import type { EnvAuth } from '../../_auth';
@@ -79,6 +80,7 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
     .bind(id, usuarioId, d.descricao, paraCentavos(d.valor), d.categoria, d.inicioMes, d.fimMes, new Date().toISOString())
     .run();
 
+  await recalcularPagamentos(env.DB, usuarioId);
   return responderJson(201, {
     despesa: paraResposta({
       id,

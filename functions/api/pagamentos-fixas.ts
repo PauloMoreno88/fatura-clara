@@ -1,4 +1,5 @@
 import { mesDePagamentoValido, pagamentoFixaSchema } from '../_despesasFixas';
+import { recalcularPagamentos } from '../_pagamentos';
 import { obterUsuarioId, origemPermitida, responderJson } from '../_sessao';
 import type { EnvAuth } from '../_auth';
 
@@ -76,5 +77,6 @@ export const onRequestPut = async ({ request, env }: Contexto): Promise<Response
       .run();
   }
 
+  await recalcularPagamentos(db, usuarioId);
   return responderJson(200, { ok: true });
 };

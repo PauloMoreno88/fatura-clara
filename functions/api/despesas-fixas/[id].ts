@@ -1,3 +1,4 @@
+import { recalcularPagamentos } from '../../_pagamentos';
 import { despesaFixaAtualizacaoSchema, idValido } from '../../_despesasFixas';
 import { obterUsuarioId, origemPermitida, responderJson } from '../../_sessao';
 import type { EnvAuth } from '../../_auth';
@@ -52,6 +53,7 @@ export const onRequestPatch = async ({ request, env, params }: Contexto): Promis
     .bind(fimMes, id, usuarioId)
     .run();
 
+  await recalcularPagamentos(env.DB, usuarioId);
   return responderJson(200, { ok: true });
 };
 
@@ -69,5 +71,6 @@ export const onRequestDelete = async ({ request, env, params }: Contexto): Promi
     env.DB.prepare(`DELETE FROM "despesaFixaPaga" WHERE "despesaId" = ? AND "userId" = ?`).bind(id, usuarioId),
     env.DB.prepare(`DELETE FROM "despesaFixa" WHERE "id" = ? AND "userId" = ?`).bind(id, usuarioId),
   ]);
+  await recalcularPagamentos(env.DB, usuarioId);
   return responderJson(200, { ok: true });
 };

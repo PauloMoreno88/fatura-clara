@@ -66,6 +66,8 @@ export interface ResumoFatura {
   total: number;
   quantidade: number;
   atualizadoEm: string;
+  /** Itens a pagar no mês (fatura de cada banco e despesas fixas) e quantos já estão pagos. */
+  pagamentos: { total: number; pagos: number };
 }
 
 export function mesValido(texto: string): boolean {

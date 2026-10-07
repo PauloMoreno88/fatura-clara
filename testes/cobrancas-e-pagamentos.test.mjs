@@ -11,6 +11,7 @@ import {
 } from '../src/lib/editarRelatorio.ts';
 import { faturaEntradaSchema } from '../functions/_faturas.ts';
 import { pagamentoFixaSchema } from '../functions/_despesasFixas.ts';
+import { contarPagamentos } from '../functions/_pagamentos.ts';
 
 function relatorioBase() {
   return {
@@ -143,5 +144,35 @@ describe('validação do servidor', () => {
     assert.equal(pagamentoFixaSchema.safeParse({ despesaId: 'abc', mes: '2026-09', pago: true }).success, false);
     assert.equal(pagamentoFixaSchema.safeParse({ despesaId: id, mes: '2026-13', pago: true }).success, false);
     assert.equal(pagamentoFixaSchema.safeParse({ despesaId: id, mes: '2026-09', pago: 'sim' }).success, false);
+  });
+});
+
+describe('resumo de pagamentos do mês', () => {
+  const regras = [
+    { id: 'f1', inicioMes: '2026-01', fimMes: null },
+    { id: 'f2', inicioMes: '2026-01', fimMes: '2026-06' },
+    { id: 'f3', inicioMes: '2026-08', fimMes: null },
+  ];
+
+  test('conta bancos e só as despesas fixas que valem no mês', () => {
+    const r = contarPagamentos({
+      mes: '2026-07',
+      bancos: ['Nubank', 'C6 Bank'],
+      bancosPagos: ['Nubank'],
+      regras,
+      fixasPagas: new Set(['f1', 'f2']),
+    });
+    // Valem em julho: Nubank, C6 e f1 (f2 acabou em junho, f3 começa em agosto).
+    assert.deepEqual(r, { total: 3, pagos: 2 });
+  });
+
+  test('banco marcado como pago que não tem mais fatura não conta', () => {
+    const r = contarPagamentos({ mes: '2026-07', bancos: ['Nubank'], bancosPagos: ['Inter'], regras: [], fixasPagas: new Set() });
+    assert.deepEqual(r, { total: 1, pagos: 0 });
+  });
+
+  test('sem nada a pagar o total é zero', () => {
+    const r = contarPagamentos({ mes: '2026-07', bancos: [], bancosPagos: [], regras: [], fixasPagas: new Set() });
+    assert.deepEqual(r, { total: 0, pagos: 0 });
   });
 });

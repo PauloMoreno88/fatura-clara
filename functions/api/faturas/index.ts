@@ -1,5 +1,6 @@
 import { faturaEntradaSchema, deCentavos, paraCentavos, totalEmCentavos } from '../../_faturas';
 import type { ResumoFatura } from '../../_faturas';
+import { recalcularPagamentos } from '../../_pagamentos';
 import { obterUsuarioId, origemPermitida, responderJson } from '../../_sessao';
 import type { ComandoD1 } from '../../_d1';
 import type { EnvAuth } from '../../_auth';
@@ -29,20 +30,28 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const { results } = await env.DB.prepare(
-    `SELECT f."mesRef", f."totalCentavos", f."atualizadoEm",
+    `SELECT f."mesRef", f."totalCentavos", f."atualizadoEm", f."pagamentosTotal", f."pagamentosPagos",
             (SELECT COUNT(*) FROM "transacao" t WHERE t."faturaId" = f."id") AS quantidade
        FROM "fatura" f
       WHERE f."userId" = ?
       ORDER BY f."mesRef" DESC`
   )
     .bind(usuarioId)
-    .all<{ mesRef: string; totalCentavos: number; atualizadoEm: string; quantidade: number }>();
+    .all<{
+      mesRef: string;
+      totalCentavos: number;
+      atualizadoEm: string;
+      pagamentosTotal: number;
+      pagamentosPagos: number;
+      quantidade: number;
+    }>();
 
   const faturas: ResumoFatura[] = results.map((r) => ({
     competencia: r.mesRef,
     total: deCentavos(r.totalCentavos),
     quantidade: r.quantidade,
     atualizadoEm: r.atualizadoEm,
+    pagamentos: { total: r.pagamentosTotal, pagos: r.pagamentosPagos },
   }));
 
   return responderJson(200, { faturas });
@@ -136,5 +145,6 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
     return responderJson(500, { erro: 'falha-ao-salvar' });
   }
 
+  await recalcularPagamentos(db, usuarioId);
   return responderJson(200, { competencia });
 };

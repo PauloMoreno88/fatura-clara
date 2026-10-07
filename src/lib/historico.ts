@@ -29,6 +29,8 @@ export interface ResumoFatura {
   total: number;
   quantidade: number;
   atualizadoEm: string;
+  /** Itens a pagar no mês (fatura de cada banco e despesas fixas) e quantos já estão pagos. */
+  pagamentos: { total: number; pagos: number };
 }
 
 const resumosSchema = z.object({
@@ -38,6 +40,7 @@ const resumosSchema = z.object({
       total: z.number(),
       quantidade: z.number(),
       atualizadoEm: z.string(),
+      pagamentos: z.object({ total: z.number(), pagos: z.number() }),
     })
   ),
 });
