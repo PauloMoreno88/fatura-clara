@@ -8,6 +8,7 @@ import {
   definirCobrarDe,
   alternarBancoPago,
   alternarCobrancaRecebida,
+  alternarGastoPago,
 } from '../src/lib/editarRelatorio.ts';
 import { faturaEntradaSchema } from '../functions/_faturas.ts';
 import { pagamentoFixaSchema } from '../functions/_despesasFixas.ts';
@@ -85,6 +86,33 @@ describe('banco pago', () => {
   });
 });
 
+describe('gasto manual pago', () => {
+  const comManual = () => {
+    const r = relatorioBase();
+    return {
+      ...r,
+      totalGasto: 1150,
+      transacoes: [
+        ...r.transacoes,
+        { id: 'm', descricao: 'Aluguel', valor: 1000, categoria: 'Casa/Moradia', origem: 'manual' },
+      ],
+    };
+  };
+
+  test('alterna a marcação sem mudar o total', () => {
+    let r = alternarGastoPago(comManual(), 'm');
+    assert.equal(r.transacoes.find((t) => t.id === 'm').pago, true);
+    assert.equal(r.totalGasto, 1150);
+    r = alternarGastoPago(r, 'm');
+    assert.equal('pago' in r.transacoes.find((t) => t.id === 'm'), false);
+  });
+
+  test('não marca gasto de fatura (esse é pago pelo banco)', () => {
+    const r = alternarGastoPago(comManual(), 'a');
+    assert.equal(r.transacoes.find((t) => t.id === 'a').pago, undefined);
+  });
+});
+
 describe('já recebi', () => {
   test('alterna por pessoa sem diferenciar maiúsculas', () => {
     let r = alternarCobrancaRecebida(relatorioBase(), 'Maria');
@@ -129,6 +157,13 @@ describe('validação do servidor', () => {
     assert.deepEqual(com.cobrancasRecebidas, ['Maria']);
   });
 
+  test('aceita o "pago" do gasto manual', () => {
+    const manual = { descricao: 'Aluguel', valor: 1000, categoria: 'Casa/Moradia', origem: 'manual', pago: true };
+    const r = faturaEntradaSchema.parse({ ...base, transacoes: [manual] });
+    assert.equal(r.transacoes[0].pago, true);
+    assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [{ ...manual, pago: 'sim' }] }).success, false);
+  });
+
   test('rejeita nome de pessoa vazio ou enorme', () => {
     const t = base.transacoes[0];
     assert.equal(faturaEntradaSchema.safeParse({ ...base, transacoes: [{ ...t, cobrarDe: '  ' }] }).success, false);
@@ -169,6 +204,18 @@ describe('resumo de pagamentos do mês', () => {
   test('banco marcado como pago que não tem mais fatura não conta', () => {
     const r = contarPagamentos({ mes: '2026-07', bancos: ['Nubank'], bancosPagos: ['Inter'], regras: [], fixasPagas: new Set() });
     assert.deepEqual(r, { total: 1, pagos: 0 });
+  });
+
+  test('gastos manuais contam como itens a pagar', () => {
+    const r = contarPagamentos({
+      mes: '2026-07',
+      bancos: ['Nubank'],
+      bancosPagos: ['Nubank'],
+      manuais: [true, false],
+      regras: [],
+      fixasPagas: new Set(),
+    });
+    assert.deepEqual(r, { total: 3, pagos: 2 });
   });
 
   test('sem nada a pagar o total é zero', () => {

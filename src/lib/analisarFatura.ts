@@ -1,6 +1,6 @@
 import { removerPiiDasLinhas } from './pii';
 import { extrairDoPdf, extrairDoCsv } from './bancos';
-import type { LinhaDoPdf } from './pdf';
+import type { FragmentoDaLinha, LinhaDoPdf } from './pdf';
 import type { ResultadoExtracao } from './bancos';
 
 export type { ResultadoExtracao };
@@ -68,9 +68,10 @@ async function analisarPdf(arquivo: File): Promise<AnaliseDaFatura> {
   }
 
   const limpeza = removerPiiDasLinhas(linhasBrutas.map((l) => l.texto));
-  const linhasLimpas = linhasBrutas.map((l, i) => ({
+  const linhasLimpas: LinhaDoPdf[] = linhasBrutas.map((l, i) => ({
     pagina: l.pagina,
     texto: limpeza.linhas[i],
+    fragmentos: l.fragmentos && limparFragmentos(l.fragmentos),
   }));
 
   const extracao = extrairDoPdf(linhasLimpas);
@@ -120,4 +121,10 @@ async function analisarCsv(arquivo: File): Promise<AnaliseDaFatura> {
     linhasBrutas: [],
     nomeDoArquivo: arquivo.name,
   };
+}
+
+/** Os fragmentos também chegam aos parsers, então passam pela mesma limpeza. */
+function limparFragmentos(fragmentos: FragmentoDaLinha[]): FragmentoDaLinha[] {
+  const { linhas } = removerPiiDasLinhas(fragmentos.map((f) => f.texto));
+  return fragmentos.map((f, i) => ({ x: f.x, texto: linhas[i] }));
 }

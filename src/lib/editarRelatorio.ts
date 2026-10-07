@@ -115,6 +115,18 @@ export function alternarBancoPago(relatorio: Relatorio, banco: string): Relatori
   };
 }
 
+/** Marca (ou desmarca) um gasto manual como pago. Não mexe no total. */
+export function alternarGastoPago(relatorio: Relatorio, id: string): Relatorio {
+  return {
+    ...relatorio,
+    transacoes: relatorio.transacoes.map((t) => {
+      if (t.id !== id || t.origem !== 'manual') return t;
+      const { pago: _antigo, ...resto } = t;
+      return t.pago ? resto : { ...resto, pago: true };
+    }),
+  };
+}
+
 /** Marca (ou desmarca) que a pessoa já pagou o que devia. Nomes comparam sem diferenciar maiúsculas. */
 export function alternarCobrancaRecebida(
   relatorio: Relatorio,

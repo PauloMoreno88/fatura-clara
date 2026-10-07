@@ -1,6 +1,6 @@
 import { converterValorBr, semAcento } from '../formato';
 import { detectarParcelamento } from './nubank';
-import type { LinhaDoPdf } from '../pdf';
+import type { FragmentoDaLinha, LinhaDoPdf } from '../pdf';
 import type { ParserPdf, ResultadoExtracao, TransacaoExtraida } from './tipos';
 
 /**
@@ -9,6 +9,12 @@ import type { ParserPdf, ResultadoExtracao, TransacaoExtraida } from './tipos';
  * Formato: "DD/MM DESCRIÇÃO VALOR" — a data usa barra, não espaço.
  * Cada transação é seguida por uma linha de categoria/cidade (ex.:
  * "VESTUARIO.SAOPAULO") que o parser ignora.
+ *
+ * Os lançamentos vêm em duas colunas. Lida como linhas inteiras, cada linha
+ * visual mistura um lançamento da esquerda com um subtotal ou cabeçalho da
+ * direita, então a página é lida coluna por coluna (ver `lerPorColuna`). A
+ * coluna da direita também traz "Compras parceladas - próximas faturas": as
+ * parcelas (e anuidades) que vencem depois, que não são gasto deste mês.
  */
 
 const BANCO = 'Itaú Pão de Açúcar';
@@ -23,9 +29,21 @@ const TERMOS_DE_CREDITO = [
   'desconto',
 ];
 
-// "DD/MM DESCRIÇÃO VALOR" — a data pode aparecer precedida por texto (ex.:
-// cabeçalho do cartão colado na mesma linha pelo extrator de PDF).
-const LINHA_TRANSACAO = /(\d{2})\/(\d{2})\s+(.+?)\s+(\d{1,3}(?:\.\d{3})*,\d{2})\s*$/;
+// "DD/MM DESCRIÇÃO VALOR". A data começa a linha ou vem depois de um espaço,
+// para não confundir a parcela colada na descrição ("F85F10/12") com uma data.
+const LINHA_TRANSACAO = /(?:^|\s)(\d{2})\/(\d{2})\s+(.+?)\s+(\d{1,3}(?:\.\d{3})*,\d{2})\s*$/;
+
+// Um fragmento que começa com "DD/MM" (e não "DD/MM/AAAA") marca uma coluna de lançamentos.
+const FRAGMENTO_DE_DATA = /^\d{2}\/\d{2}(?:\s|$)/;
+
+/** Distância horizontal mínima, em unidades do PDF, entre duas colunas de datas. */
+const DISTANCIA_ENTRE_COLUNAS = 100;
+
+/**
+ * Quanto a divisão fica à esquerda das datas da segunda coluna. Há marcadores
+ * (o "L" de "Total dos lançamentos") um pouco antes da data.
+ */
+const FOLGA_DA_DIVISAO = 12;
 
 // Linha de categoria que segue cada transação — descartada.
 const LINHA_CATEGORIA = /^[A-ZÁÀÃÂÉÊÍÓÕÔÚÇ /]+\.[A-Za-záàãâéêíóõôúçÁÀÃÂÉÊÍÓÕÔÚÇ]+\s*$/;
@@ -60,26 +78,40 @@ export const parserItauPdf: ParserPdf = {
     const creditos: TransacaoExtraida[] = [];
     const linhasIgnoradas: string[] = [];
 
-    for (const texto of textos) {
+    // Dentro do bloco "Compras parceladas - próximas faturas": nada ali é deste mês.
+    let emProximasFaturas = false;
+
+    for (const texto of lerPorColuna(linhas)) {
       const linha = texto.trim();
+      const normalizada = normalizar(linha);
+
+      if (normalizada.startsWith('lancamentos:')) emProximasFaturas = false;
+      if (normalizada.includes('totalparaproximasfaturas')) {
+        emProximasFaturas = false;
+        continue;
+      }
+      if (normalizada.includes('proximasfaturas')) {
+        emProximasFaturas = true;
+        continue;
+      }
+      if (emProximasFaturas) continue;
+
       if (linha === '' || ehRuido(linha) || LINHA_CATEGORIA.test(linha)) continue;
 
-      const extraidas = extrairTransacoesDaLinha(linha);
+      const transacao = extrairTransacaoDaLinha(linha);
 
-      if (extraidas.length === 0) {
+      if (!transacao) {
         // Guarda só o que tem cara de transação frustrada.
-        if (/\d,\d{2}/.test(linha) && !ehRuido(linha)) linhasIgnoradas.push(linha);
+        if (/\d,\d{2}/.test(linha)) linhasIgnoradas.push(linha);
         continue;
       }
 
-      for (const transacao of extraidas) {
-        const normalizada = normalizar(transacao.descricao);
-        const ehCredito =
-          transacao.valor < 0 || TERMOS_DE_CREDITO.some((t) => normalizada.includes(t));
+      const descricao = normalizar(transacao.descricao);
+      const ehCredito =
+        transacao.valor < 0 || TERMOS_DE_CREDITO.some((t) => descricao.includes(t));
 
-        if (ehCredito) creditos.push(transacao);
-        else transacoes.push(transacao);
-      }
+      if (ehCredito) creditos.push(transacao);
+      else transacoes.push(transacao);
     }
 
     return {
@@ -94,47 +126,88 @@ export const parserItauPdf: ParserPdf = {
 };
 
 /**
- * Extrai uma ou mais transações de uma linha de texto.
+ * Devolve o texto da fatura na ordem de leitura: em cada página, toda a coluna
+ * da esquerda e depois toda a da direita.
  *
- * Quando o extrator de PDF mescla duas transações de colunas adjacentes numa
- * única linha (ex.: "08/05 Amazon 10,00 29/08 SHOPEE 456,78"), a descrição
- * capturada pelo regex contém outro padrão DD/MM — sinal de que há uma segunda
- * transação embutida. Nesse caso a linha é dividida nesse ponto e cada segmento
- * é processado independentemente, de forma recursiva.
+ * As colunas são achadas pelas datas dos lançamentos: se numa página elas
+ * aparecem em duas posições horizontais distantes, a divisão fica logo antes da
+ * segunda. Página sem duas colunas (ou linha sem fragmentos) segue como está.
  */
-function extrairTransacoesDaLinha(linha: string): TransacaoExtraida[] {
-  const m = LINHA_TRANSACAO.exec(linha);
-  if (!m) return [];
-
-  const descricao = m[3].trim();
-
-  // Segunda data DD/MM embutida na descrição = linha com duas transações mescladas.
-  const segundaData = /\d{2}\/\d{2}\s/.exec(descricao);
-  if (segundaData) {
-    const descInicioNoMatch = m[0].indexOf(m[3]);
-    const descInicioNaLinha = m.index + descInicioNoMatch;
-    const posCorte = descInicioNaLinha + segundaData.index;
-
-    const sub1 = linha.substring(m.index, posCorte).trim();
-    const sub2 = linha.substring(posCorte).trim();
-
-    return [...extrairTransacoesDaLinha(sub1), ...extrairTransacoesDaLinha(sub2)];
+function lerPorColuna(linhas: LinhaDoPdf[]): string[] {
+  const paginas = new Map<number, LinhaDoPdf[]>();
+  for (const linha of linhas) {
+    paginas.set(linha.pagina, [...(paginas.get(linha.pagina) ?? []), linha]);
   }
 
-  const valor = converterValorBr(m[4]);
-  if (valor === null || valor === 0) return [];
-  if (descricao.length < 2) return [];
+  const textos: string[] = [];
 
-  return [
-    {
-      descricao,
-      valor,
-      dia: Number(m[1]),
-      mes: Number(m[2]),
-      parcelamento: detectarParcelamento(descricao),
-      linhaOriginal: linha,
-    },
-  ];
+  for (const linhasDaPagina of paginas.values()) {
+    const divisao = acharDivisaoDeColunas(linhasDaPagina);
+
+    if (divisao === null) {
+      textos.push(...linhasDaPagina.map((l) => l.texto));
+      continue;
+    }
+
+    const esquerda: string[] = [];
+    const direita: string[] = [];
+
+    for (const linha of linhasDaPagina) {
+      if (!linha.fragmentos) {
+        esquerda.push(linha.texto);
+        continue;
+      }
+      const textoDaEsquerda = juntar(linha.fragmentos.filter((f) => f.x < divisao));
+      const textoDaDireita = juntar(linha.fragmentos.filter((f) => f.x >= divisao));
+      if (textoDaEsquerda) esquerda.push(textoDaEsquerda);
+      if (textoDaDireita) direita.push(textoDaDireita);
+    }
+
+    textos.push(...esquerda, ...direita);
+  }
+
+  return textos;
+}
+
+function acharDivisaoDeColunas(linhas: LinhaDoPdf[]): number | null {
+  const posicoesDasDatas = linhas
+    .flatMap((l) => l.fragmentos ?? [])
+    .filter((f) => FRAGMENTO_DE_DATA.test(f.texto))
+    .map((f) => f.x);
+  if (posicoesDasDatas.length === 0) return null;
+
+  const primeira = Math.min(...posicoesDasDatas);
+  const segundaColuna = posicoesDasDatas.filter((x) => x - primeira >= DISTANCIA_ENTRE_COLUNAS);
+  if (segundaColuna.length < 2) return null;
+
+  return Math.min(...segundaColuna) - FOLGA_DA_DIVISAO;
+}
+
+function juntar(fragmentos: FragmentoDaLinha[]): string {
+  return fragmentos
+    .map((f) => f.texto)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extrairTransacaoDaLinha(linha: string): TransacaoExtraida | null {
+  const m = LINHA_TRANSACAO.exec(linha);
+  if (!m) return null;
+
+  const descricao = m[3].trim();
+  const valor = converterValorBr(m[4]);
+  if (valor === null || valor === 0) return null;
+  if (descricao.length < 2) return null;
+
+  return {
+    descricao,
+    valor,
+    dia: Number(m[1]),
+    mes: Number(m[2]),
+    parcelamento: detectarParcelamento(descricao),
+    linhaOriginal: linha,
+  };
 }
 
 function detectarItau(linhas: string[]): boolean {

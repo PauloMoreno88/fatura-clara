@@ -30,6 +30,8 @@ const transacaoSchema = z.object({
       parcelaTotal: z.number().int().min(1).max(999),
     })
     .optional(),
+  /** Gasto manual já pago ("Pagamentos do mês"). */
+  pago: z.boolean().optional(),
 });
 
 export const faturaEntradaSchema = z.object({
@@ -66,7 +68,7 @@ export interface ResumoFatura {
   total: number;
   quantidade: number;
   atualizadoEm: string;
-  /** Itens a pagar no mês (fatura de cada banco e despesas fixas) e quantos já estão pagos. */
+  /** Itens a pagar no mês (fatura de cada banco, gastos manuais e despesas fixas) e quantos já estão pagos. */
   pagamentos: { total: number; pagos: number };
 }
 

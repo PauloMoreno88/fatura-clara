@@ -35,6 +35,8 @@ export interface Transacao {
   cobrarDe?: string;
   /** `fixa` = despesa fixa do mês, só exibida; nunca é salva junto com a fatura. */
   origem: 'fatura' | 'manual' | 'estorno' | 'fixa';
+  /** Gasto manual já pago (caixa em "Pagamentos do mês"). A fatura de um banco usa `Relatorio.bancosPagos`. */
+  pago?: boolean;
   parcelamento?: {
     parcelaAtual: number;
     parcelaTotal: number;

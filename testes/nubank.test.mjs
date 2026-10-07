@@ -28,6 +28,21 @@ describe('detectarParcelamento', () => {
     });
   });
 
+  test('forma curta colada no nome (Itaú)', () => {
+    assert.deepEqual(detectarParcelamento('PETLOVE*Clube F85F10/12'), {
+      parcelaAtual: 10,
+      parcelaTotal: 12,
+    });
+    assert.deepEqual(detectarParcelamento('ANUIDADE DIFERENCI12/12'), {
+      parcelaAtual: 12,
+      parcelaTotal: 12,
+    });
+  });
+
+  test('não pega pedaço de um número maior', () => {
+    assert.equal(detectarParcelamento('LOJA 123/10'), undefined);
+  });
+
   test('recusa parcela impossível (atual maior que o total)', () => {
     assert.equal(detectarParcelamento('LOJA 11/10'), undefined);
   });

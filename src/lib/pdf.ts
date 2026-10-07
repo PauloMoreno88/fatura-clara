@@ -11,6 +11,17 @@ GlobalWorkerOptions.workerSrc = urlDoWorker;
 export interface LinhaDoPdf {
   pagina: number;
   texto: string;
+  /**
+   * Os pedaços que formam a linha, com a posição horizontal de cada um. Serve
+   * para faturas em duas colunas (Itaú), em que a mesma linha visual junta um
+   * lançamento de cada coluna.
+   */
+  fragmentos?: FragmentoDaLinha[];
+}
+
+export interface FragmentoDaLinha {
+  x: number;
+  texto: string;
 }
 
 export type MotivoDeLeituraFalha = 'protegido' | 'corrompido' | 'sem-texto';
@@ -74,8 +85,8 @@ export async function extrairLinhasDoPdf(arquivo: File): Promise<LinhaDoPdf[]> {
         (item): item is TextItem => 'str' in item && item.str.trim() !== ''
       );
 
-      for (const texto of agruparFragmentosEmLinhas(fragmentos)) {
-        linhas.push({ pagina: numeroDaPagina, texto });
+      for (const linha of agruparFragmentosEmLinhas(fragmentos)) {
+        linhas.push({ pagina: numeroDaPagina, ...linha });
       }
 
       // Libera o conteúdo da página assim que ele já virou texto.
@@ -98,7 +109,9 @@ export async function extrairLinhasDoPdf(arquivo: File): Promise<LinhaDoPdf[]> {
 }
 
 /** Reagrupa fragmentos soltos em linhas, usando as coordenadas de cada um. */
-function agruparFragmentosEmLinhas(fragmentos: TextItem[]): string[] {
+function agruparFragmentosEmLinhas(
+  fragmentos: TextItem[]
+): Pick<LinhaDoPdf, 'texto' | 'fragmentos'>[] {
   // No PDF a origem fica embaixo à esquerda: Y maior = mais alto na página.
   const ordenados = [...fragmentos].sort((a, b) => {
     const diferencaVertical = coordenadaY(b) - coordenadaY(a);
@@ -106,7 +119,7 @@ function agruparFragmentosEmLinhas(fragmentos: TextItem[]): string[] {
     return coordenadaX(a) - coordenadaX(b);
   });
 
-  const linhas: string[] = [];
+  const linhas: Pick<LinhaDoPdf, 'texto' | 'fragmentos'>[] = [];
   let atual: TextItem[] = [];
 
   for (const fragmento of ordenados) {
@@ -124,15 +137,21 @@ function agruparFragmentosEmLinhas(fragmentos: TextItem[]): string[] {
 
   if (atual.length > 0) linhas.push(juntarFragmentos(atual));
 
-  return linhas.filter((linha) => linha !== '');
+  return linhas.filter((linha) => linha.texto !== '');
 }
 
-function juntarFragmentos(fragmentos: TextItem[]): string {
-  return fragmentos
-    .map((fragmento) => fragmento.str)
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function juntarFragmentos(fragmentos: TextItem[]): Pick<LinhaDoPdf, 'texto' | 'fragmentos'> {
+  return {
+    texto: fragmentos
+      .map((fragmento) => fragmento.str)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    fragmentos: fragmentos.map((fragmento) => ({
+      x: coordenadaX(fragmento),
+      texto: fragmento.str.trim(),
+    })),
+  };
 }
 
 /** `transform` é a matriz do PDF: os índices 4 e 5 são a translação X e Y. */

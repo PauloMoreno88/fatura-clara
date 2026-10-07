@@ -24,13 +24,15 @@ interface Linha {
 }
 
 /**
- * Controle de pagamento do mês: a fatura de cada banco e as despesas fixas, cada uma com
- * a caixa "paga". O rodapé soma o que já foi pago e o que falta.
+ * Controle de pagamento do mês: a fatura de cada banco, os gastos adicionados à mão e as
+ * despesas fixas, cada um com a caixa "paga". O rodapé soma o que já foi pago e o que falta.
  */
 export function TabelaPagamentos({
   bancos,
   bancosPagos,
   onAlternarBanco,
+  manuais,
+  onAlternarManual,
   fixas,
   fixasPagas,
   onAlternarFixa,
@@ -41,6 +43,9 @@ export function TabelaPagamentos({
   bancos: BancoAgregado[];
   bancosPagos: readonly string[];
   onAlternarBanco: (banco: string) => void;
+  /** Gastos adicionados à mão (`origem: 'manual'`); o "pago" fica em cada um. */
+  manuais: Transacao[];
+  onAlternarManual: (id: string) => void;
   /** Transações geradas por `comoTransacoes` (id com o prefixo `fixa-`); vazio sem login ou sem mês. */
   fixas: Transacao[];
   fixasPagas: ReadonlySet<string>;
@@ -57,6 +62,15 @@ export function TabelaPagamentos({
     aoAlternar: () => onAlternarBanco(b.banco),
     rotuloAcessivel: `Fatura ${b.banco} paga`,
   }));
+  const linhasManuais: Linha[] = manuais.map((t) => ({
+    chave: t.id,
+    rotulo: t.descricao,
+    detalhe: `adicionado à mão · ${t.categoria}`,
+    valor: t.valor,
+    paga: t.pago === true,
+    aoAlternar: () => onAlternarManual(t.id),
+    rotuloAcessivel: `${t.descricao} pago`,
+  }));
   const linhasFixas: Linha[] = fixas.map((t) => {
     const id = t.id.slice(PREFIXO_ID_FIXA.length);
     return {
@@ -70,7 +84,7 @@ export function TabelaPagamentos({
     };
   });
 
-  const todas = [...linhasBancos, ...linhasFixas];
+  const todas = [...linhasBancos, ...linhasManuais, ...linhasFixas];
   if (todas.length === 0) return null;
 
   const total = todas.reduce((soma, l) => soma + l.valor, 0);

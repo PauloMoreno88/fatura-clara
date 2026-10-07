@@ -25,7 +25,7 @@ export const onRequestGet = async ({
       .bind(usuarioId)
       .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string }>(),
     db
-      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal" FROM "transacao" WHERE "userId" = ?`)
+      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal","pago" FROM "transacao" WHERE "userId" = ?`)
       .bind(usuarioId)
       .all<{
         faturaId: string;
@@ -38,6 +38,7 @@ export const onRequestGet = async ({
         cobrarDe: string | null;
         parcelaAtual: number | null;
         parcelaTotal: number | null;
+        pago: number;
       }>(),
     db
       .prepare(`SELECT "descricao","valorCentavos","categoria","inicioMes","fimMes" FROM "despesaFixa" WHERE "userId" = ? ORDER BY "inicioMes"`)
@@ -82,6 +83,7 @@ export const onRequestGet = async ({
             banco: t.banco,
             cobrarDe: t.cobrarDe,
             parcela: t.parcelaAtual && t.parcelaTotal ? `${t.parcelaAtual}/${t.parcelaTotal}` : null,
+            ...(t.origem === 'manual' ? { pago: t.pago === 1 } : {}),
           })),
       };
     }),

@@ -22,7 +22,7 @@ interface Contexto {
 // SQLite/D1 aceita no máximo 100 parâmetros por comando; com 12 colunas por
 // linha, são 8 transações por INSERT (96 parâmetros).
 const LINHAS_POR_INSERT = 8;
-const COLUNAS_TRANSACAO = 12;
+const COLUNAS_TRANSACAO = 13;
 
 export const onRequestGet = async ({ request, env }: Contexto): Promise<Response> => {
   const usuarioId = await obterUsuarioId(request, env);
@@ -124,12 +124,13 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
       t.cobrarDe ?? null,
       t.parcelamento?.parcelaAtual ?? null,
       t.parcelamento?.parcelaTotal ?? null,
+      t.origem === 'manual' && t.pago ? 1 : 0,
     ]);
     comandos.push(
       db
         .prepare(
           `INSERT INTO "transacao"
-             ("id","faturaId","userId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal")
+             ("id","faturaId","userId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal","pago")
            VALUES ${marcadores}`
         )
         .bind(...valores)

@@ -137,6 +137,20 @@ describe('Itaú Pão de Açúcar PDF', () => {
   test('extrai transações (gastos)', () => {
     assert.ok(analise.extracao.transacoes.length > 0, 'deveria ter gastos');
   });
+
+  // A fatura é em duas colunas: os lançamentos da esquerda não podem se perder
+  // por dividir a linha com um subtotal da direita.
+  test('a soma dos gastos bate com o total dos lançamentos atuais', () => {
+    const soma = analise.extracao.transacoes.reduce((total, t) => total + t.valor, 0);
+    assert.equal(soma.toFixed(2), '1193.93');
+    assert.equal(analise.extracao.transacoes.length, 20);
+  });
+
+  test('não conta as parcelas de "próximas faturas"', () => {
+    const descricoes = analise.extracao.transacoes.map((t) => t.descricao);
+    assert.ok(descricoes.includes('PETLOVE*Clube F85F10/12'));
+    assert.ok(!descricoes.includes('PETLOVE*Clube F85F11/12'));
+  });
 });
 
 // ─── Mercado Pago PDF ──────────────────────────────────────────────────────────

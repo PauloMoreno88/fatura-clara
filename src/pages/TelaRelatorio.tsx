@@ -50,6 +50,7 @@ import {
   adicionarGasto,
   alternarBancoPago,
   alternarCobrancaRecebida,
+  alternarGastoPago,
   definirCobrarDe,
   recategorizar,
   removerGanho,
@@ -599,6 +600,8 @@ export function TelaRelatorio({
             bancos={bancosDeFatura(agregadosCompletos.porBanco)}
             bancosPagos={atual.bancosPagos ?? []}
             onAlternarBanco={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
+            manuais={atual.transacoes.filter((t) => t.origem === 'manual' && t.valor > 0)}
+            onAlternarManual={(id) => setAtual((r) => alternarGastoPago(r, id))}
             fixas={sessao ? fixasDoMes : []}
             fixasPagas={fixasPagas}
             onAlternarFixa={alternarFixaPaga}

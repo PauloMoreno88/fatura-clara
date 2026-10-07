@@ -2,8 +2,9 @@ import type { BancoD1, ComandoD1 } from './_d1';
 
 /**
  * Resumo de pagamentos de um mês salvo: quantos itens há para pagar e quantos já foram pagos.
- * Os itens são a fatura de cada banco (marcada em `fatura.bancosPagos`) e as despesas fixas
- * que valem no mês (marcadas em `despesaFixaPaga`). Mesma conta da tabela "Pagamentos do mês".
+ * Os itens são a fatura de cada banco (marcada em `fatura.bancosPagos`), os gastos manuais
+ * (`transacao.pago`) e as despesas fixas que valem no mês (marcadas em `despesaFixaPaga`).
+ * Mesma conta da tabela "Pagamentos do mês".
  */
 
 export interface ResumoDePagamentos {
@@ -23,18 +24,21 @@ export function contarPagamentos(entrada: {
   /** Bancos com fatura no mês (gasto líquido positivo). */
   bancos: string[];
   bancosPagos: string[];
+  /** Um item por gasto manual do mês: se já está pago. */
+  manuais?: boolean[];
   regras: RegraParaPagamento[];
   /** Ids das despesas fixas pagas neste mês. */
   fixasPagas: ReadonlySet<string>;
 }): ResumoDePagamentos {
-  const { mes, bancos, bancosPagos, regras, fixasPagas } = entrada;
+  const { mes, bancos, bancosPagos, manuais = [], regras, fixasPagas } = entrada;
   const fixasDoMes = regras.filter(
     (r) => r.inicioMes <= mes && (r.fimMes === null || mes <= r.fimMes)
   );
   return {
-    total: bancos.length + fixasDoMes.length,
+    total: bancos.length + manuais.length + fixasDoMes.length,
     pagos:
       bancos.filter((b) => bancosPagos.includes(b)).length +
+      manuais.filter(Boolean).length +
       fixasDoMes.filter((r) => fixasPagas.has(r.id)).length,
   };
 }
@@ -60,7 +64,7 @@ export async function recalcularPagamentos(
   usuarioId: string
 ): Promise<void> {
   try {
-    const [faturas, bancos, regras, pagas] = await Promise.all([
+    const [faturas, bancos, manuais, regras, pagas] = await Promise.all([
       db
         .prepare(
           `SELECT "id","mesRef","bancosPagos","pagamentosTotal","pagamentosPagos" FROM "fatura" WHERE "userId" = ?`
@@ -82,6 +86,12 @@ export async function recalcularPagamentos(
         .bind(usuarioId)
         .all<{ faturaId: string; banco: string }>(),
       db
+        .prepare(
+          `SELECT "faturaId", "pago" FROM "transacao" WHERE "userId" = ? AND "origem" = 'manual' AND "valorCentavos" > 0`
+        )
+        .bind(usuarioId)
+        .all<{ faturaId: string; pago: number }>(),
+      db
         .prepare(`SELECT "id","inicioMes","fimMes" FROM "despesaFixa" WHERE "userId" = ?`)
         .bind(usuarioId)
         .all<RegraParaPagamento>(),
@@ -97,6 +107,7 @@ export async function recalcularPagamentos(
         mes: f.mesRef,
         bancos: bancos.results.filter((b) => b.faturaId === f.id).map((b) => b.banco),
         bancosPagos: lerLista(f.bancosPagos),
+        manuais: manuais.results.filter((m) => m.faturaId === f.id).map((m) => m.pago === 1),
         regras: regras.results,
         fixasPagas: new Set(
           pagas.results.filter((p) => p.mesRef === f.mesRef).map((p) => p.despesaId)

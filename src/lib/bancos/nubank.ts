@@ -262,7 +262,9 @@ export function detectarParcelamento(
     return validarParcela(Number(explicita[1]), Number(explicita[2]));
   }
 
-  const curta = /\b(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(descricao);
+  // O número pode vir colado no nome ("CLUBE F85F10/12", "ANUIDADE
+  // DIFERENCI12/12", no Itaú), mas não em outro número.
+  const curta = /(?:^|\D)(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(descricao);
   if (curta) {
     const atual = Number(curta[1]);
     const total = Number(curta[2]);
