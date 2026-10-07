@@ -69,8 +69,8 @@ export default function App() {
   const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
   const [analises, setAnalises] = useState<AnaliseDaFatura[]>([]);
   const [arquivosNaoReconhecidos, setArquivosNaoReconhecidos] = useState<string[]>([]);
-  // Gastos que ficaram em "Outros" porque a categorização estava fora do ar.
-  const [semCategoria, setSemCategoria] = useState(0);
+  // Gastos que ficaram em "Outros" porque a IA falhou ao categorizá-los.
+  const [semCategoria, setSemCategoria] = useState<string[]>([]);
 
   const { containerRef, obterToken } = useTurnstile();
 
@@ -101,7 +101,7 @@ export default function App() {
     setRelatorio(null);
     setAnalises([]);
     setArquivosNaoReconhecidos([]);
-    setSemCategoria(0);
+    setSemCategoria([]);
     setEtapaDoProcessamento(0);
     setEtapa('inicial');
   }
@@ -123,7 +123,7 @@ export default function App() {
     setRelatorio(salvo);
     setAnalises([]);
     setArquivosNaoReconhecidos([]);
-    setSemCategoria(0);
+    setSemCategoria([]);
     setEtapa('relatorio');
   }
 
@@ -142,7 +142,7 @@ export default function App() {
       setRelatorio(resultado.relatorio);
       setAnalises(resultado.analises);
       setArquivosNaoReconhecidos(resultado.arquivosNaoReconhecidos);
-      setSemCategoria(resultado.semCategoria);
+      setSemCategoria(resultado.idsSemCategoria);
       // Não abre o relatório já: a tela de processamento termina a animação e avisa.
       setConcluido(true);
     } catch (erro) {

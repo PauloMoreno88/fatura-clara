@@ -206,6 +206,8 @@ export interface ResultadoEmLotes {
   totalDeLotes: number;
   /** Lotes que falharam: as descrições deles ficam em "Outros" e a pessoa pode recategorizar. */
   lotesComFalha: number;
+  /** Posições (na entrada) das descrições que ficaram em "Outros" por falha do lote. */
+  semCategoria: number[];
 }
 
 /**
@@ -241,10 +243,17 @@ export async function categorizarEmLotes(
   await Promise.all(Array.from({ length: quantos }, trabalhador));
 
   const categorias = resultados.flatMap((r, i) => r ?? new Array<Categoria>(lotes[i].length).fill(CATEGORIA_PADRAO));
+  const semCategoria: number[] = [];
+  let inicio = 0;
+  lotes.forEach((lote, i) => {
+    if (resultados[i] === null) lote.forEach((_, j) => semCategoria.push(inicio + j));
+    inicio += lote.length;
+  });
   return {
     categorias,
     totalDeLotes: lotes.length,
     lotesComFalha: resultados.filter((r) => r === null).length,
+    semCategoria,
   };
 }
 

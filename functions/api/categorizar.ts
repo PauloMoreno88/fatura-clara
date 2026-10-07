@@ -111,9 +111,9 @@ export const onRequestPost = async (contexto: Contexto): Promise<Response> => {
     return responderErro(validacao.status, validacao.erro, origemPermitida);
   }
 
-  let categorias: Categoria[];
+  let resultado: { categorias: Categoria[]; semCategoria: number[] };
   try {
-    categorias = await categorizarComGemini(
+    resultado = await categorizarComGemini(
       validacao.descricoes,
       env.GEMINI_API_KEY,
       env.GEMINI_MODEL ?? MODELO_PADRAO
@@ -127,7 +127,8 @@ export const onRequestPost = async (contexto: Contexto): Promise<Response> => {
     return responderErro(502, 'llm-indisponivel', origemPermitida);
   }
 
-  return responderJson(200, { categorias }, origemPermitida);
+  // `semCategoria`: posições que ficaram em "Outros" porque o lote falhou; a tela avisa.
+  return responderJson(200, resultado, origemPermitida);
 };
 
 /**
@@ -138,9 +139,10 @@ async function categorizarComGemini(
   descricoes: string[],
   chave: string,
   modelo: string
-): Promise<Categoria[]> {
-  const { categorias, totalDeLotes, lotesComFalha } = await categorizarEmLotes(descricoes, (lote) =>
-    categorizarLote(lote, chave, modelo)
+): Promise<{ categorias: Categoria[]; semCategoria: number[] }> {
+  const { categorias, totalDeLotes, lotesComFalha, semCategoria } = await categorizarEmLotes(
+    descricoes,
+    (lote) => categorizarLote(lote, chave, modelo)
   );
 
   if (lotesComFalha === totalDeLotes) throw new Error('todos os lotes falharam');
@@ -148,7 +150,7 @@ async function categorizarComGemini(
     // Só contagem, nunca conteúdo.
     console.error(`categorização parcial: ${lotesComFalha} de ${totalDeLotes} lotes falharam`);
   }
-  return categorias;
+  return { categorias, semCategoria };
 }
 
 /**

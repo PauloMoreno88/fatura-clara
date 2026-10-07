@@ -44,18 +44,25 @@ const TIMEOUT_MS = 70_000;
  * diferente da enviada (não deveria, mas é defesa), completa ou corta para bater
  * com a entrada, usando 'Outros' no que faltar.
  */
+export interface ResultadoCategorizacao {
+  /** Uma por descrição, na mesma ordem. */
+  categorias: Categoria[];
+  /** Posições que ficaram em "Outros" porque a IA falhou naquela parte (não por escolha dela). */
+  semCategoria: number[];
+}
+
 export async function categorizarDescricoes(
   descricoes: string[],
   obterToken?: ObterToken
-): Promise<Categoria[]> {
-  if (descricoes.length === 0) return [];
+): Promise<ResultadoCategorizacao> {
+  if (descricoes.length === 0) return { categorias: [], semCategoria: [] };
 
   // Atalho de desenvolvimento: sem chave do Gemini, o mock local deixa a tela de
   // relatório funcionar. Só entra com DEV + VITE_MOCK_LLM=1; some em produção.
   // O mock não passa pelo endpoint, então nem exige o Turnstile.
   if (import.meta.env.DEV && import.meta.env.VITE_MOCK_LLM === '1') {
     const { categorizarMock } = await import('./mockLlm');
-    return categorizarMock(descricoes);
+    return { categorias: categorizarMock(descricoes), semCategoria: [] };
   }
 
   // Obtém o token do Turnstile logo antes do envio (é de uso único e expira).
@@ -109,7 +116,11 @@ export async function categorizarDescricoes(
     throw new FalhaNaApi('indisponivel', 'resposta fora do schema');
   }
 
-  return ajustarTamanho(validado.data.categorias, descricoes.length);
+  return {
+    categorias: ajustarTamanho(validado.data.categorias, descricoes.length),
+    // Posição fora da entrada (não deveria vir) é descartada.
+    semCategoria: validado.data.semCategoria.filter((i) => i < descricoes.length),
+  };
 }
 
 function ajustarTamanho(categorias: Categoria[], tamanho: number): Categoria[] {

@@ -58,6 +58,7 @@ export function PainelBancos({
   dados,
   relatorio,
   onAlterar,
+  onSemCategoria,
   onAnalisarArquivos,
   filtro,
   onFiltrar,
@@ -69,6 +70,8 @@ export function PainelBancos({
   /** O relatório como está agora (com as edições da pessoa). */
   relatorio: Relatorio;
   onAlterar: (novo: Relatorio) => void;
+  /** Gastos da fatura adicionada que a IA não conseguiu categorizar. */
+  onSemCategoria: (ids: string[]) => void;
   /** Lê os arquivos novos (sem as despesas fixas nem as edições). Ausente = sem as ações. */
   onAnalisarArquivos?: (arquivos: File[]) => Promise<ResultadoGeracao>;
 }) {
@@ -108,7 +111,7 @@ export function PainelBancos({
 
     setLendo(true);
     try {
-      const { relatorio: novo, arquivosNaoReconhecidos, semCategoria } = await onAnalisarArquivos(
+      const { relatorio: novo, arquivosNaoReconhecidos, idsSemCategoria } = await onAnalisarArquivos(
         trocar ? validos.slice(0, 1) : validos
       );
       const resultado = incluirFaturas(relatorioAtual.current, novo, { trocar });
@@ -121,6 +124,8 @@ export function PainelBancos({
       }
 
       onAlterar(resultado.relatorio);
+      // O aviso e a marca "sem categoria" ficam no relatório, junto dos outros.
+      onSemCategoria(idsSemCategoria);
       const partes: string[] = [];
       if (trocar) partes.push(`Fatura ${trocar} trocada.`);
       else {
@@ -133,10 +138,6 @@ export function PainelBancos({
       }
       if (arquivosNaoReconhecidos.length > 0)
         partes.push(`Não reconhecemos ${listar(arquivosNaoReconhecidos)}.`);
-      if (semCategoria > 0)
-        partes.push(
-          `O serviço de categorias está sobrecarregado, então ${semCategoria === 1 ? '1 gasto ficou' : `${semCategoria} gastos ficaram`} em Outros; troque a categoria na lista se quiser.`
-        );
       setAviso({ tipo: 'success', texto: partes.join(' ') });
     } catch (erro) {
       setAviso({ tipo: 'error', texto: mensagemDeFalha(erro) });

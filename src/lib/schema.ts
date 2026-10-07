@@ -16,6 +16,8 @@ export const categoriaSchema = z.enum(CATEGORIAS);
 /** O contrato do endpoint: `{ categorias: Categoria[] }`. */
 export const respostaCategorizacaoSchema = z.object({
   categorias: z.array(categoriaSchema),
+  /** Posições que ficaram em "Outros" por falha da IA (servidor antigo não manda: nenhuma). */
+  semCategoria: z.array(z.number().int().nonnegative()).default([]),
 });
 
 export type RespostaCategorizacao = z.infer<typeof respostaCategorizacaoSchema>;

@@ -51,6 +51,14 @@ describe('respostaCategorizacaoSchema', () => {
     assert.equal(r.success, true);
   });
 
+  test('lê as posições sem categoria; resposta antiga (sem o campo) vale como nenhuma', () => {
+    const nova = respostaCategorizacaoSchema.parse({ categorias: ['Outros', 'Lazer'], semCategoria: [0] });
+    assert.deepEqual(nova.semCategoria, [0]);
+    const antiga = respostaCategorizacaoSchema.parse({ categorias: ['Lazer'] });
+    assert.deepEqual(antiga.semCategoria, []);
+    assert.equal(respostaCategorizacaoSchema.safeParse({ categorias: [], semCategoria: [-1] }).success, false);
+  });
+
   test('rejeita categoria fora do enum', () => {
     const r = respostaCategorizacaoSchema.safeParse({
       categorias: ['Criptomoedas'],

@@ -92,7 +92,7 @@ import type { Categoria, Relatorio, Transacao } from '../types';
 export function TelaRelatorio({
   relatorio,
   arquivosNaoReconhecidos = [],
-  semCategoria = 0,
+  semCategoria = [],
   onRecomecar,
   rotuloVoltar = 'Voltar ao início',
   onAlteracoesPendentes,
@@ -100,8 +100,8 @@ export function TelaRelatorio({
 }: {
   relatorio: Relatorio;
   arquivosNaoReconhecidos?: string[];
-  /** Gastos que ficaram em "Outros" porque a categorização estava fora do ar. */
-  semCategoria?: number;
+  /** Ids dos gastos que ficaram em "Outros" porque a IA falhou ao categorizá-los. */
+  semCategoria?: string[];
   onRecomecar: () => void;
   /** Texto do botão de voltar ('Voltar ao painel' para quem está logado). */
   rotuloVoltar?: string;
@@ -119,6 +119,26 @@ export function TelaRelatorio({
   // Gastos que a pessoa oculta para simular a economia. Só em memória, nunca salvo.
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(new Set());
   const [avisoSemCategoria, setAvisoSemCategoria] = useState(true);
+  // Gastos que a IA não conseguiu categorizar (na análise ou ao adicionar uma fatura).
+  const [idsSemCategoria, setIdsSemCategoria] = useState<ReadonlySet<string>>(
+    () => new Set(semCategoria)
+  );
+  // Continuam marcados só enquanto estão no relatório e em "Outros": escolher outra categoria
+  // (ou apagar o gasto) tira a marca.
+  const pendentesDeCategoria = useMemo(
+    () =>
+      new Set(
+        atual.transacoes
+          .filter((t) => idsSemCategoria.has(t.id) && t.categoria === 'Outros')
+          .map((t) => t.id)
+      ),
+    [atual.transacoes, idsSemCategoria]
+  );
+  function marcarSemCategoria(ids: string[]) {
+    if (ids.length === 0) return;
+    setIdsSemCategoria((atuais) => new Set([...atuais, ...ids]));
+    setAvisoSemCategoria(true);
+  }
   // Item do "Gastos por banco" que filtra o relatório (um banco ou "Manuais e fixas"). Só na tela.
   const [filtroBanco, setFiltroBanco] = useState<string | null>(null);
   // Último gasto apagado, para o "Desfazer".
@@ -305,17 +325,19 @@ export function TelaRelatorio({
             </Alert>
           )}
 
-          {/* --- Categorização fora do ar: o relatório abriu assim mesmo --- */}
-          {semCategoria > 0 && avisoSemCategoria && (
+          {/* --- A IA falhou em parte (ou em tudo): o relatório abriu assim mesmo --- */}
+          {pendentesDeCategoria.size > 0 && avisoSemCategoria && (
             <Alert
-              severity="info"
+              severity="warning"
               onClose={() => setAvisoSemCategoria(false)}
               sx={{ mb: 2, '@media print': { display: 'none' } }}
             >
-              O serviço que sugere as categorias está sobrecarregado agora, então{' '}
-              {semCategoria === 1 ? '1 gasto ficou' : `${semCategoria} gastos ficaram`} em{' '}
-              <strong>Outros</strong>. Você pode trocar a categoria de cada um na lista abaixo, ou
-              analisar a fatura de novo daqui a pouco.
+              Por uma instabilidade na IA que categoriza os gastos,{' '}
+              {pendentesDeCategoria.size === 1
+                ? '1 gasto não foi categorizado automaticamente e ficou'
+                : `${pendentesDeCategoria.size} gastos não foram categorizados automaticamente e ficaram`}{' '}
+              em <strong>Outros</strong>, com a marca <strong>sem categoria</strong>. Escolha a
+              categoria de cada um na lista abaixo, ou analise a fatura de novo daqui a pouco.
             </Alert>
           )}
 
@@ -593,6 +615,7 @@ export function TelaRelatorio({
               onFiltrar={setFiltroBanco}
               relatorio={atual}
               onAlterar={setAtual}
+              onSemCategoria={marcarSemCategoria}
               onAnalisarArquivos={onAnalisarArquivos}
             />
           </Box>
@@ -693,6 +716,7 @@ export function TelaRelatorio({
                     grupo={grupo}
                     totalGasto={agregados.totalGasto}
                     ocultos={ocultos}
+                    semCategoria={pendentesDeCategoria}
                     onAlternarOculto={alternarOculto}
                     ordem={ordem}
                     abertoPorPadrao={telaGrande}
@@ -930,6 +954,7 @@ function CategoriaAcordeao({
   grupo,
   totalGasto,
   ocultos,
+  semCategoria,
   onAlternarOculto,
   ordem,
   abertoPorPadrao,
@@ -943,6 +968,8 @@ function CategoriaAcordeao({
   /** Total da fatura já sem os gastos ocultos (base das porcentagens). */
   totalGasto: number;
   ocultos: ReadonlySet<string>;
+  /** Gastos que a IA não conseguiu categorizar (recebem a marca "sem categoria"). */
+  semCategoria: ReadonlySet<string>;
   onAlternarOculto: (id: string) => void;
   ordem: OrdemTransacao;
   abertoPorPadrao: boolean;
@@ -1097,6 +1124,7 @@ function CategoriaAcordeao({
               key={tx.id}
               transacao={tx}
               oculto={ocultos.has(tx.id)}
+              semCategoria={semCategoria.has(tx.id)}
               onAlternarOculto={onAlternarOculto}
               onRecategorizar={onRecategorizar}
               onRemover={onRemover}
@@ -1112,6 +1140,7 @@ function CategoriaAcordeao({
 function LinhaTransacao({
   transacao,
   oculto,
+  semCategoria,
   onAlternarOculto,
   onRecategorizar,
   onRemover,
@@ -1119,6 +1148,7 @@ function LinhaTransacao({
 }: {
   transacao: Transacao;
   oculto: boolean;
+  semCategoria: boolean;
   onAlternarOculto: (id: string) => void;
   onRecategorizar: (id: string, cat: Categoria) => void;
   onRemover: (id: string) => void;
@@ -1194,6 +1224,22 @@ function LinhaTransacao({
             }}
           >
             {transacao.descricao}
+            {semCategoria && (
+              <Chip
+                size="small"
+                label="sem categoria"
+                title="A IA não conseguiu categorizar este gasto. Escolha a categoria."
+                sx={{
+                  ml: 1,
+                  height: 18,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color: '#8A6410',
+                  bgcolor: '#FDF6E7',
+                  border: '1px solid #F3E3BE',
+                }}
+              />
+            )}
             {transacao.origem === 'manual' && (
               <Chip
                 size="small"

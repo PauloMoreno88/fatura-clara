@@ -52,6 +52,13 @@ describe('categorizarEmLotes', () => {
     assert.equal(r.categorias.slice(0, 20).every((c) => c === 'Mercado'), true);
     assert.equal(r.categorias.slice(20, 40).every((c) => c === 'Outros'), true);
     assert.equal(r.categorias.slice(40).every((c) => c === 'Mercado'), true);
+    // As posições do lote que falhou voltam para a tela avisar e marcar "sem categoria".
+    assert.deepEqual(r.semCategoria, Array.from({ length: 20 }, (_, i) => 20 + i));
+  });
+
+  test('sem falha, nenhuma posição fica sem categoria', async () => {
+    const r = await categorizarEmLotes(descricoes(30), async (lote) => todasMercado(lote));
+    assert.deepEqual(r.semCategoria, []);
   });
 
   test('lote que devolve quantidade errada é tratado como falha, sem desalinhar os vizinhos', async () => {

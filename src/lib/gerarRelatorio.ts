@@ -18,10 +18,10 @@ export interface ResultadoGeracao {
   /** Nomes dos arquivos que não foram reconhecidos por nenhum parser. */
   arquivosNaoReconhecidos: string[];
   /**
-   * Quantos gastos ficaram em "Outros" porque o serviço de categorização estava fora do ar.
-   * O relatório abre assim mesmo; a pessoa recategoriza se quiser. Zero = tudo categorizado.
+   * Gastos que ficaram em "Outros" porque a IA falhou ao categorizá-los (toda ou parte da
+   * categorização). O relatório abre assim mesmo; a tela avisa e marca esses gastos.
    */
-  semCategoria: number;
+  idsSemCategoria: string[];
 }
 
 export type MotivoFalhaGeracao =
@@ -117,11 +117,14 @@ export async function gerarRelatorio(
     }
   }
 
-  let semCategoria = 0;
+  // Descrições que a IA não conseguiu categorizar (ficam em "Outros").
+  const descricoesSemCategoria = new Set<string>();
   if (desconhecidas.length > 0) {
     let categorias: Categoria[];
     try {
-      categorias = await categorizarDescricoes(desconhecidas, obterToken);
+      const resultado = await categorizarDescricoes(desconhecidas, obterToken);
+      categorias = resultado.categorias;
+      for (const i of resultado.semCategoria) descricoesSemCategoria.add(desconhecidas[i]);
     } catch (erro) {
       if (erro instanceof FalhaNaApi) {
         if (erro.motivo === 'limite-atingido') throw new FalhaNaGeracao('limite-atingido');
@@ -131,7 +134,7 @@ export async function gerarRelatorio(
       // Serviço fora do ar ou sem rede: a fatura já foi lida, então o relatório sai assim
       // mesmo, com essas descrições em "Outros" (ver `semCategoria`).
       categorias = desconhecidas.map(() => 'Outros');
-      semCategoria = desconhecidas.length;
+      for (const d of desconhecidas) descricoesSemCategoria.add(d);
     }
     desconhecidas.forEach((descricao, i) => {
       categoriaPorDescricao.set(descricao, categorias[i] ?? 'Outros');
@@ -144,11 +147,9 @@ export async function gerarRelatorio(
   const relatorios = analises.map((a) => montarRelatorio(a.extracao, categoriaPorDescricao));
   const relatorio = relatorios.length === 1 ? relatorios[0] : mesclarRelatorios(relatorios);
 
-  // `semCategoria` conta descrições; na tela interessa quantos gastos ficaram sem categoria.
-  if (semCategoria > 0) {
-    const semCategoriaDescricoes = new Set(desconhecidas);
-    semCategoria = relatorio.transacoes.filter((t) => semCategoriaDescricoes.has(t.descricao)).length;
-  }
+  const idsSemCategoria = relatorio.transacoes
+    .filter((t) => descricoesSemCategoria.has(t.descricao))
+    .map((t) => t.id);
 
-  return { relatorio, analises, arquivosNaoReconhecidos, semCategoria };
+  return { relatorio, analises, arquivosNaoReconhecidos, idsSemCategoria };
 }
