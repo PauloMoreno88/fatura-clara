@@ -75,6 +75,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `functions/api/auth/[[path]].ts` | Rota catch-all do Better Auth (`/api/auth/*`) |
 | `functions/api/faturas/` | Histórico: `GET/POST /api/faturas`, `GET/PATCH/DELETE /api/faturas/:mes` (PATCH muda o mês do registro; lógica em `functions/_mudarMes.ts`, diálogo em `DialogoMudarMes.tsx`) |
 | `functions/api/comparacao.ts` | Totais por mês e categoria para a comparação |
+| `functions/api/comparacao-anual.ts`, `functions/_visaoAnual.ts`, `src/lib/visaoAnual.ts`, `src/components/VisaoAnual.tsx` | **Visão anual** na tela de comparação (botão desativado com tooltip até o 3º mês salvo): últimos 12 meses salvos, barras com média móvel de 3 meses (`GraficoMeses`, prop `mediaMovel`), total e média do período, e comparação por banco e por pessoa (`cobrarDe`; sem marcação = "Você"). Rota nova que só lê (sem migração); despesas fixas somadas na exibição em "Manuais e fixas" e "Você", com o mesmo interruptor da comparação por mês |
 | `functions/api/despesas-fixas/` | Regras de despesa fixa: `GET/POST`, `PATCH/DELETE /:id` |
 | `functions/api/conta/` | LGPD: `DELETE /api/conta` (exclui tudo) e `GET /api/conta/exportar` |
 | `functions/_faturas.ts`, `_comparacao.ts`, `_despesasFixas.ts`, `_d1.ts` | Lógica pura/validação (Zod) das rotas acima e tipos do D1 |
