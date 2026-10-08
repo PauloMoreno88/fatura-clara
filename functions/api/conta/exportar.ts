@@ -18,7 +18,7 @@ export const onRequestGet = async ({
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const db = env.DB;
-  const [usuario, faturas, transacoes, fixas, fixasPagas] = await Promise.all([
+  const [usuario, faturas, transacoes, fixas, fixasPagas, usoDoResumo] = await Promise.all([
     db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
     db
       .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm","resumo","resumoGeradoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
@@ -48,6 +48,10 @@ export const onRequestGet = async ({
       .prepare(`SELECT p."mesRef", p."pagoEm", d."descricao" FROM "despesaFixaPaga" p JOIN "despesaFixa" d ON d."id" = p."despesaId" WHERE p."userId" = ? ORDER BY p."mesRef"`)
       .bind(usuarioId)
       .all<{ mesRef: string; pagoEm: string; descricao: string }>(),
+    db
+      .prepare(`SELECT "dia","quantidade" FROM "resumoUso" WHERE "userId" = ? ORDER BY "dia"`)
+      .bind(usuarioId)
+      .all<{ dia: string; quantidade: number }>(),
   ]);
 
   const corpo = {
@@ -101,6 +105,7 @@ export const onRequestGet = async ({
       mes: p.mesRef,
       pagoEm: p.pagoEm,
     })),
+    resumosGeradosPorDia: usoDoResumo.results,
   };
 
   return new Response(JSON.stringify(corpo, null, 2), {
