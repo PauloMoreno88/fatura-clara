@@ -18,12 +18,12 @@ export const onRequestGet = async ({
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const db = env.DB;
-  const [usuario, faturas, transacoes, fixas, fixasPagas, orcamentos] = await Promise.all([
+  const [usuario, faturas, transacoes, fixas, fixasPagas, orcamentos, usoDoResumo] = await Promise.all([
     db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
     db
-      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
+      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm","resumo","resumoGeradoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
       .bind(usuarioId)
-      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string }>(),
+      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string; resumo: string | null; resumoGeradoEm: string | null }>(),
     db
       .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal","pago" FROM "transacao" WHERE "userId" = ?`)
       .bind(usuarioId)
@@ -52,6 +52,10 @@ export const onRequestGet = async ({
       .prepare(`SELECT "categoria","valorCentavos","inicioMes" FROM "orcamentoCategoria" WHERE "userId" = ? ORDER BY "inicioMes","categoria"`)
       .bind(usuarioId)
       .all<{ categoria: string; valorCentavos: number; inicioMes: string }>(),
+    db
+      .prepare(`SELECT "dia","quantidade" FROM "resumoUso" WHERE "userId" = ? ORDER BY "dia"`)
+      .bind(usuarioId)
+      .all<{ dia: string; quantidade: number }>(),
   ]);
 
   const corpo = {
@@ -76,6 +80,8 @@ export const onRequestGet = async ({
         cobrancasRecebidas,
         salvaEm: f.criadoEm,
         atualizadaEm: f.atualizadoEm,
+        resumo: f.resumo,
+        resumoGeradoEm: f.resumoGeradoEm,
         transacoes: transacoes.results
           .filter((t) => t.faturaId === f.id)
           .map((t) => ({
@@ -109,6 +115,7 @@ export const onRequestGet = async ({
       valor: deCentavos(o.valorCentavos),
       aPartirDe: o.inicioMes,
     })),
+    resumosGeradosPorDia: usoDoResumo.results,
   };
 
   return new Response(JSON.stringify(corpo, null, 2), {

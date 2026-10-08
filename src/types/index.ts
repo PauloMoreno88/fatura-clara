@@ -58,4 +58,9 @@ export interface Relatorio {
   /** Pessoas da lista "Cobrar pessoas" que já pagaram o que deviam. */
   cobrancasRecebidas?: string[];
   saldo?: number; // ganhos - gastos, se ganhos informados
+  /**
+   * Só em relatório aberto do histórico: o mês já está salvo e este é o resumo em texto dele
+   * (vazio se ainda não foi gerado). Fica fora do "Salvar no histórico".
+   */
+  resumoMensal?: { texto?: string; geradoEm?: string };
 }

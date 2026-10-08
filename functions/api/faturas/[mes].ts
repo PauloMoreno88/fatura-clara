@@ -29,10 +29,17 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const fatura = await env.DB.prepare(
-    `SELECT "id", "ganhos", "bancosPagos", "cobrancasRecebidas" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`
+    `SELECT "id", "ganhos", "bancosPagos", "cobrancasRecebidas", "resumo", "resumoGeradoEm" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`
   )
     .bind(usuarioId, mes)
-    .first<{ id: string; ganhos: string; bancosPagos: string; cobrancasRecebidas: string }>();
+    .first<{
+      id: string;
+      ganhos: string;
+      bancosPagos: string;
+      cobrancasRecebidas: string;
+      resumo: string | null;
+      resumoGeradoEm: string | null;
+    }>();
   if (!fatura) return responderJson(404, { erro: 'nao-encontrada' });
 
   const { results } = await env.DB.prepare(
@@ -97,6 +104,7 @@ export const onRequestGet = async ({ request, env, params }: Contexto): Promise<
     ganhos,
     bancosPagos,
     cobrancasRecebidas,
+    ...(fatura.resumo ? { resumo: fatura.resumo, resumoGeradoEm: fatura.resumoGeradoEm } : {}),
   });
 };
 

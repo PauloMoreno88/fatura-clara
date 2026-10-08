@@ -45,10 +45,17 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
     ],
   },
   {
+    titulo: 'O resumo do mês escrito por IA',
+    paragrafos: [
+      'Ao salvar um mês, escrevemos um resumo de três ou quatro frases sobre ele. Para isso, e só para isso, enviamos à IA números somados do mês: o total, o total de cada categoria, quanto cada categoria variou em relação ao mês salvo anterior, os ganhos que você informou, quanto está em parcelas e quantos gastos o mês teve.',
+      'Nesse envio não vão descrições, nomes de lojas, bancos nem os nomes que você escreveu para cobrar outras pessoas. O resumo fica guardado no seu histórico, junto do mês, e entra em "Baixar meus dados". Se a IA falhar, o mês é salvo do mesmo jeito e você pode pedir o resumo depois. Há um limite de gerações por dia.',
+    ],
+  },
+  {
     titulo: 'Seus direitos: baixar e excluir',
     paragrafos: [
       'Pelo menu da sua conta, no canto superior direito, você pode baixar tudo o que guardamos sobre você em um arquivo, usando "Baixar meus dados".',
-      'Também pode apagar a conta com "Excluir minha conta". A exclusão remove de uma vez as faturas salvas, as despesas fixas, as metas por categoria e o seu login, sem como desfazer. Você também pode apagar apenas um mês, na tela de histórico, ou uma despesa fixa, na tela de despesas fixas.',
+      'Também pode apagar a conta com "Excluir minha conta". A exclusão remove de uma vez as faturas salvas (com os resumos), as despesas fixas, as metas por categoria e o seu login, sem como desfazer. Você também pode apagar apenas um mês, na tela de histórico, ou uma despesa fixa, na tela de despesas fixas.',
     ],
   },
   {

@@ -18,11 +18,18 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import { AreaDaTela } from '../components/AreaDaTela';
+import { BlocoDoResumo } from '../components/BlocoDoResumo';
 import { DialogoMudarMes } from '../components/DialogoMudarMes';
 import { entrarComGoogle, useSession } from '../lib/authCliente';
 import { formatarBrl, formatarCompetencia, inicialMaiuscula } from '../lib/formato';
 import { resumirMes } from '../lib/despesasFixas';
-import { apagarFatura, FalhaNoHistorico, listarFaturas } from '../lib/historico';
+import {
+  apagarFatura,
+  FalhaNoHistorico,
+  gerarResumoDoMes,
+  listarFaturas,
+} from '../lib/historico';
+import { mensagemDeFalhaDoResumo } from '../lib/useResumoMensal';
 import { useDespesasFixas } from '../lib/useDespesasFixas';
 import { dinheiro } from '../theme/theme';
 import type { ResumoDoMes } from '../lib/despesasFixas';
@@ -50,6 +57,9 @@ export function TelaHistorico({
   // Muda para recarregar a lista (depois de mudar um mês, o total e os pagos mudam junto).
   const [versao, setVersao] = useState(0);
   const [aviso, setAviso] = useState('');
+  // Mês cujo resumo em texto está sendo gerado e o último erro dessa geração.
+  const [gerandoResumo, setGerandoResumo] = useState<string | null>(null);
+  const [erroResumo, setErroResumo] = useState<{ mes: string; mensagem: string } | null>(null);
   // Meses com o resumo aberto.
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
   // O total do mês inclui as despesas fixas, como no relatório e na comparação.
@@ -92,6 +102,28 @@ export function TelaHistorico({
     } catch {
       setErroAcao('Não foi possível abrir esse mês agora.');
       setAbrindo(null);
+    }
+  }
+
+  async function gerarResumo(competencia: string) {
+    setGerandoResumo(competencia);
+    setErroResumo(null);
+    try {
+      const { texto } = await gerarResumoDoMes(competencia);
+      setEstado((e) =>
+        e.tipo === 'pronto'
+          ? {
+              tipo: 'pronto',
+              faturas: e.faturas.map((f) =>
+                f.competencia === competencia ? { ...f, resumo: texto } : f
+              ),
+            }
+          : e
+      );
+    } catch (erro) {
+      setErroResumo({ mes: competencia, mensagem: mensagemDeFalhaDoResumo(erro) });
+    } finally {
+      setGerandoResumo(null);
     }
   }
 
@@ -278,6 +310,14 @@ export function TelaHistorico({
                       </IconButton>
                     </Box>
                     <Collapse in={aberto} id={idResumo} unmountOnExit>
+                      <Box sx={{ pl: { xs: 6, sm: 8 }, pr: { xs: 2, sm: 3 }, pb: 2 }}>
+                        <BlocoDoResumo
+                          texto={f.resumo}
+                          gerando={gerandoResumo === f.competencia}
+                          erro={erroResumo?.mes === f.competencia ? erroResumo.mensagem : ''}
+                          onGerar={() => void gerarResumo(f.competencia)}
+                        />
+                      </Box>
                       <ResumoMes resumo={resumo} />
                     </Collapse>
                   </Box>
