@@ -43,7 +43,7 @@ export function AbasDoRelatorio({
         scrollButtons={false}
         aria-label="Partes do relatório"
         slotProps={{ indicator: { sx: { display: 'none' } } }}
-        sx={{ minHeight: 0, '& .MuiTabs-flexContainer': { gap: { xs: 2.5, sm: 4 } } }}
+        sx={{ minHeight: 0, '& .MuiTabs-list': { gap: { xs: 3, sm: 5 } } }}
       >
         {itens.map((item) => (
           <Tab
