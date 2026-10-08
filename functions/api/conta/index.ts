@@ -28,6 +28,7 @@ export const onRequestDelete = async ({
       db.prepare(`DELETE FROM "fatura" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "resumoUso" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "despesaFixaPaga" WHERE "userId" = ?`).bind(usuarioId),
+      db.prepare(`DELETE FROM "orcamentoCategoria" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "despesaFixa" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "session" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "account" WHERE "userId" = ?`).bind(usuarioId),

@@ -36,6 +36,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { AbasDoRelatorio } from '../components/AbasDoRelatorio';
 import { BlocoDoResumo } from '../components/BlocoDoResumo';
+import { CartaoOrcamento } from '../components/CartaoOrcamento';
 import { CartaoDeGanhos } from '../components/CartaoDeGanhos';
 import { DialogoCobrarPessoa } from '../components/DialogoCobrarPessoa';
 import { DialogoNovoGasto } from '../components/DialogoNovoGasto';
@@ -85,7 +86,7 @@ import {
   formatarPorcentagem,
 } from '../lib/formato';
 import { visualmenteOculto } from '../theme/a11y';
-import { comoTransacoes } from '../lib/despesasFixas';
+import { comoTransacoes, somarFixasAosMeses } from '../lib/despesasFixas';
 import { useSession } from '../lib/authCliente';
 import { mesmoConteudo } from '../lib/historico';
 import { localDoSeletorDeMes } from '../lib/mesDoRelatorio';
@@ -93,6 +94,8 @@ import { aplicarOcultos, podeOcultar } from '../lib/simulacao';
 import { useDespesasFixas } from '../lib/useDespesasFixas';
 import { useFixasPagas } from '../lib/useFixasPagas';
 import { useResumoMensal } from '../lib/useResumoMensal';
+import { mediaDosTresMesesAnteriores, mesesSalvosAntes, montarResumo } from '../lib/orcamento';
+import { useMesesSalvos, useMetas } from '../lib/useOrcamentos';
 import { useNumeroAnimado } from '../lib/useNumeroAnimado';
 import { cores, dinheiro } from '../theme/theme';
 import type { Agregados, CategoriaAgregada, OrdemTransacao } from '../lib/agregados';
@@ -253,6 +256,25 @@ export function TelaRelatorio({
     [filtrado, ocultos]
   );
   const agregados = useMemo(() => calcularAgregados(simulado), [simulado]);
+
+  // Metas e média por categoria: só para quem está logado e com o mês conhecido. Valem para o
+  // mês inteiro, então ignoram o filtro por banco (mas respeitam o que foi ocultado na simulação).
+  const { metas, definir: definirMeta, erro: erroMetas } = useMetas(
+    sessao ? mesDoRelatorio : undefined
+  );
+  const mesesSalvos = useMesesSalvos();
+  const resumoOrcamento = useMemo(() => {
+    if (!sessao || !mesDoRelatorio) return null;
+    const gastoDoMes = Object.fromEntries(
+      calcularAgregados(simuladoDoMes).porCategoria.map((c) => [c.categoria, c.total])
+    );
+    // As fixas não são salvas com a fatura: entram na média como entram no gasto do mês.
+    const medias = mediaDosTresMesesAnteriores(
+      somarFixasAosMeses(mesesSalvos, regrasFixas),
+      mesDoRelatorio
+    );
+    return { itens: montarResumo(gastoDoMes, metas, medias), haMedia: medias !== null };
+  }, [sessao, mesDoRelatorio, simuladoDoMes, mesesSalvos, regrasFixas, metas]);
   const cobrancasFiltradas = useMemo(
     () =>
       filtro ? cobrancasPorPessoa(filtrarPorBanco(atual, filtro).transacoes) : cobrancas,
@@ -679,6 +701,18 @@ export function TelaRelatorio({
                 onAnalisarArquivos={onAnalisarArquivos}
               />
             </Box>
+
+            {/* --- Metas e média por categoria (só logado) --------------- */}
+            {resumoOrcamento && mesDoRelatorio && resumoOrcamento.itens.length > 0 && (
+              <CartaoOrcamento
+                itens={resumoOrcamento.itens}
+                mes={mesDoRelatorio}
+                haMedia={resumoOrcamento.haMedia}
+                mesesSalvosAntes={mesesSalvosAntes(mesesSalvos, mesDoRelatorio)}
+                onDefinirMeta={definirMeta}
+                erro={erroMetas}
+              />
+            )}
 
             {/* --- Ajustes do mês: ganhos e despesas fixas, lado a lado ------ */}
             <Box
