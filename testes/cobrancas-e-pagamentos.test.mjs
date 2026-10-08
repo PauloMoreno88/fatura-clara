@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bancosDeFatura, cobrancasPorPessoa, podeCobrar } from '../src/lib/agregados.ts';
+import { bancosDeFatura, cobrancasPorPessoa, faltaPagar, podeCobrar } from '../src/lib/agregados.ts';
 import {
   adicionarGanho,
   removerGanho,
@@ -221,5 +221,32 @@ describe('resumo de pagamentos do mês', () => {
   test('sem nada a pagar o total é zero', () => {
     const r = contarPagamentos({ mes: '2026-07', bancos: [], bancosPagos: [], regras: [], fixasPagas: new Set() });
     assert.deepEqual(r, { total: 0, pagos: 0 });
+  });
+});
+
+describe('falta pagar (resumo da aba Pagamentos)', () => {
+  test('soma faturas, gastos manuais e fixas que ainda não foram pagos', () => {
+    const r = faltaPagar({
+      bancos: [
+        { banco: 'Nubank', total: 100, quantidade: 2, fracao: 0.5 },
+        { banco: 'C6 Bank', total: 50, quantidade: 1, fracao: 0.25 },
+      ],
+      bancosPagos: ['C6 Bank'],
+      manuais: [
+        { id: 'm1', descricao: 'Diarista', valor: 30, categoria: 'Serviços', origem: 'manual', pago: true },
+        { id: 'm2', descricao: 'Feira', valor: 20, categoria: 'Mercado', origem: 'manual' },
+      ],
+      fixas: [
+        { id: 'fixa-r1', descricao: 'Aluguel', valor: 1000, categoria: 'Casa/Moradia', origem: 'fixa' },
+        { id: 'fixa-r2', descricao: 'Internet', valor: 90, categoria: 'Casa/Moradia', origem: 'fixa' },
+      ],
+      fixasPagas: new Set(['r1']),
+    });
+    assert.deepEqual(r, { itens: 6, emAberto: 3, valor: 210 });
+  });
+
+  test('sem nada para pagar', () => {
+    const r = faltaPagar({ bancos: [], bancosPagos: [], manuais: [], fixas: [], fixasPagas: new Set() });
+    assert.deepEqual(r, { itens: 0, emAberto: 0, valor: 0 });
   });
 });

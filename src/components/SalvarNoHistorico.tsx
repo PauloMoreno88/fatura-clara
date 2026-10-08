@@ -67,16 +67,20 @@ export function SalvarNoHistorico({
       sx={{
         p: { xs: '16px 20px', md: '16px 24px' },
         mb: 3,
-        // Tira de marca-texto na lateral: avisa que é uma ação do produto, não um dado.
-        borderLeft: `4px solid ${cores.marcaTexto}`,
+        // Filete da marca na lateral: avisa que é uma ação do produto, não um dado.
+        borderLeft: `4px solid ${cores.marca}`,
         '@media print': { display: 'none' },
       }}
     >
       {!sessao ? (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ alignItems: { sm: 'center' } }}
+        >
           <Typography variant="body2" sx={{ flex: 1 }}>
-            Guarde este relatório e compare com outros meses. Entre com o Google; é opcional e o
-            relatório funciona sem isso.
+            Guarde este relatório e compare com outros meses. Entre com o Google; é
+            opcional e o relatório funciona sem isso.
           </Typography>
           <Button variant="outlined" onClick={() => void entrarComGoogle()}>
             Entrar com Google
@@ -84,10 +88,14 @@ export function SalvarNoHistorico({
         </Stack>
       ) : (
         <Stack spacing={1.5}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={2}
+            sx={{ alignItems: { sm: 'center' } }}
+          >
             <Typography variant="body2" sx={{ flex: 1 }}>
-              Ao salvar, enviamos as transações (descrição, valor, data e categoria) ao seu
-              histórico privado. O arquivo original da fatura nunca é enviado.
+              Ao salvar, enviamos as transações (descrição, valor, data e categoria) ao
+              seu histórico privado. O arquivo original da fatura nunca é enviado.
             </Typography>
             <Button
               id={ID_BOTAO_SALVAR}
@@ -105,18 +113,7 @@ export function SalvarNoHistorico({
           )}
           {pendente && estado !== 'salvando' && (
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              <Box
-                component="span"
-                sx={{
-                  // O mesmo grifo do relatório: passa por baixo do texto quando o aviso surge.
-                  backgroundImage: `linear-gradient(${cores.marcaTexto}, ${cores.marcaTexto})`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: '0 80%',
-                  backgroundSize: '100% 42%',
-                  boxDecorationBreak: 'clone',
-                  animation: 'fc-grifar 600ms cubic-bezier(.3,.7,.2,1) backwards',
-                }}
-              >
+              <Box component="span" sx={{ color: 'primary.dark' }}>
                 Você tem alterações que ainda não estão no histórico.
               </Box>{' '}
               Salve antes de sair para não perdê-las.

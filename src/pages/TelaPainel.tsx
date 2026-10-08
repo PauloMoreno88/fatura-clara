@@ -510,7 +510,7 @@ function PrimeirosPassos({
           sx={{
             height: '100%',
             width: `${(concluidos / passos.length) * 100}%`,
-            bgcolor: cores.marcaTexto,
+            bgcolor: cores.marca,
             transition: 'width 500ms cubic-bezier(.3,.7,.2,1)',
           }}
         />

@@ -63,6 +63,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `src/components/TagBanco.tsx`, `GraficoBancos.tsx`, `DicaDoGasto.tsx` | Tag do banco (bolinha na cor da marca, fundo claro), gráfico de gasto por banco e tooltip do gasto. Cores dos bancos em `lib/cores.ts` (`identidadeDoBanco`) |
 | `src/components/CartaoDeGanhos.tsx`, `TabelaCobrancas.tsx`, `DialogoCobrarPessoa.tsx`, `TabelaPagamentos.tsx` | Lista de ganhos; tabela "Cobrar pessoas" (gastos marcados com `cobrarDe`, por pessoa, com "já recebi"); diálogo para marcar o gasto; "Pagamentos do mês" (fatura de cada banco + gastos manuais + despesas fixas, com "paga") |
 | `src/components/PainelBancos.tsx` | "Gastos por banco" com as ações sobre as faturas do relatório aberto: adicionar fatura, trocar a fatura de um banco e excluir um banco (`incluirFaturas`/`excluirBanco` em `editarRelatorio.ts`). Fatura de um banco que já está no relatório substitui a antiga. Também é o **filtro**: tocar num item (banco ou "Manuais e fixas", `grupoDoBanco`) filtra o resto do relatório com `filtrarPorBanco`; o gráfico de bancos continua com o mês inteiro, saldo e renda comprometida somem com filtro, e o Excel exporta tudo. O filtro só existe na tela |
+| `src/components/AbasDoRelatorio.tsx`, `lib/abasDoRelatorio.ts` | Abas do relatório: **Resumo** (maior gasto, rosca, gastos por banco, ganhos e fixas), **Gastos** (lista por categoria) e **Pagamentos** (pagamentos do mês, cobrar pessoas, parcelamentos). Total, mês, filtro de banco e "Salvar no histórico" ficam acima delas. A aba ativa só muda a cor do texto (verde da marca); cada aba tem uma linha de resumo (`faltaPagar` em `agregados.ts` para Pagamentos). Abas presas no topo; na impressão saem todos os painéis |
 | `src/components/DialogoSairSemSalvar.tsx`, `lib/irParaSalvar.ts` | Alterações não salvas: a `TelaRelatorio` compara com a última versão salva (`mesmoConteudo` em `historico.ts`) e o `App` pede confirmação antes de sair; `beforeunload` ao fechar a aba. Só para quem está logado |
 | `functions/api/pagamentos-fixas.ts`, `src/lib/useFixasPagas.ts` | Pagamento de despesa fixa por mês (`GET ?mes=`, `PUT`), gravado na hora, não no "Salvar no histórico" |
 | `src/lib/exportarExcel.ts` | Exportação XLSX via SheetJS (lazy) |
@@ -87,7 +88,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `src/pages/TelaInicial.tsx` / `TelaPainel.tsx` | Tela inicial pública (apresentação + teste sem conta) / painel de quem está logado: fechamento do último mês em destaque (cartão escuro com a composição por categoria), evolução, despesas fixas e próximos passos |
 | `src/components/GraficoMeses.tsx` | Barras de gasto por mês em CSS (cabem em qualquer largura; não dependem de medir o contêiner) |
 | `src/pages/TelaProcessando.tsx`, `src/lib/progressoDeCarregamento.ts` | Carregamento: progresso animado e testável, que sempre chega a 100% antes de abrir o relatório |
-| `src/animacoes.css`, `src/lib/useNumeroAnimado.ts` | Animações (rosca, barras, grifo) e contagem de números; respeitam "reduzir movimento" |
+| `src/animacoes.css`, `src/lib/useNumeroAnimado.ts` | Animações (rosca, barras, marcadores) e contagem de números; respeitam "reduzir movimento" |
 | `src/components/Marca.tsx`, `public/icone.png`, `favicon.png`, `apple-touch-icon.png`, `og.png` | Marca provisória: ícone + nome em texto (`APP_NOME` em `constants.ts`). O nome **Spybank é provisório**; para trocar, mude `APP_NOME`, os textos legais/HTML estáticos e regenere `og.png` |
 
 ## Adicionando suporte a um novo banco
@@ -112,7 +113,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 
 **Direitos do titular (LGPD).** "Baixar meus dados" e "Excluir minha conta" ficam no menu da conta. Toda tabela nova com dados da pessoa precisa entrar em `functions/api/conta/` (exportar e excluir).
 
-**Aparência: a fatura passada a limpo.** Grifo amarelo (`cores.marcaTexto`) e a cor da categoria como marca-texto; valores em R$ sempre com `...dinheiro` (fonte de extrato); texto em sentence case, sem rótulos em caixa alta.
+**Aparência: a fatura passada a limpo.** Sem grifo de marca-texto (decisão do dono em 2026-10-08): a categoria aparece como marcador (quadradinho na cor dela) antes do nome, e estados ativos usam a cor da marca (`cores.marca`, `marcaClara`); valores em R$ sempre com `...dinheiro` (fonte de extrato); texto em sentence case, sem rótulos em caixa alta.
 
 **Só descrições viajam ao servidor.** Valores, datas e parcelas ficam no navegador. A chamada ao Gemini envia apenas `string[]` de descrições.
 

@@ -167,8 +167,8 @@ export function LayoutSistema({
                   fontWeight: selecionado ? 650 : 500,
                   color: selecionado ? 'primary.main' : 'text.primary',
                   bgcolor: selecionado ? cores.marcaClara : 'transparent',
-                  // Grifo na lateral do item ativo: a marca do produto, em miniatura.
-                  boxShadow: selecionado ? `inset 3px 0 0 ${cores.marcaTexto}` : 'none',
+                  // Filete na lateral do item ativo, na cor da marca.
+                  boxShadow: selecionado ? `inset 3px 0 0 ${cores.marca}` : 'none',
                   transition: 'background-color 150ms',
                   '&:hover': { bgcolor: selecionado ? cores.marcaClara : cores.papel },
                   '&:focus-visible': { outline: `2px solid ${cores.marca}`, outlineOffset: 2 },

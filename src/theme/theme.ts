@@ -3,9 +3,10 @@ import { createTheme } from '@mui/material/styles';
 /**
  * Tema do Spybank.
  *
- * Ideia visual: a fatura passada a limpo com marca-texto. O papel é frio e
- * quase branco, a tinta é um verde bem escuro, e o amarelo do marca-texto é o
- * único destaque que não é cor de categoria.
+ * Ideia visual: a fatura passada a limpo. O papel é frio e quase branco, a
+ * tinta é um grafite, e o verde-azulado da marca é o único destaque que não é
+ * cor de categoria. A categoria aparece como um marcador (quadradinho na cor
+ * dela) antes do nome, nunca como fundo atrás do texto.
  *
  * Valores em reais usam sempre a fonte de extrato (`dinheiro`), como numa
  * fatura impressa. O resto do texto usa a Bricolage Grotesque.
@@ -27,7 +28,6 @@ export const cores = {
   marcaSuave: '#A8CBC9',
   papel: '#F6F7F7',
   folha: '#FFFFFF',
-  marcaTexto: '#FFE36E',
   linha: '#DDE3E5',
   linhaSuave: '#EDF0F1',
   textoSecundario: '#566470',
@@ -79,8 +79,7 @@ export const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: { WebkitFontSmoothing: 'antialiased', textRendering: 'optimizeLegibility' },
-        // Selecionar texto vira um grifo, como na ideia do produto.
-        '::selection': { backgroundColor: cores.marcaTexto, color: cores.tinta },
+        '::selection': { backgroundColor: cores.marcaSuave, color: cores.tinta },
       },
     },
     MuiButton: {

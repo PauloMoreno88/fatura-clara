@@ -1,4 +1,5 @@
 import { BANCO_AVULSO, BANCO_NAO_INFORMADO } from './cores';
+import { PREFIXO_ID_FIXA } from './despesasFixas';
 import type { Categoria, Relatorio, Transacao } from '../types';
 
 /**
@@ -77,7 +78,10 @@ export function calcularAgregados(relatorio: Relatorio): Agregados {
 
 /** Em qual item do "Gastos por banco" o gasto entra: o banco, ou o grupo dos avulsos. */
 export function grupoDoBanco(t: Transacao): string {
-  return t.banco ?? (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO);
+  return (
+    t.banco ??
+    (t.origem === 'manual' || t.origem === 'fixa' ? BANCO_AVULSO : BANCO_NAO_INFORMADO)
+  );
 }
 
 /**
@@ -209,4 +213,37 @@ export function bancosDeFatura(porBanco: BancoAgregado[]): BancoAgregado[] {
   return porBanco.filter(
     (b) => b.banco !== BANCO_AVULSO && b.banco !== BANCO_NAO_INFORMADO
   );
+}
+
+/**
+ * O que falta pagar no mês, com as mesmas linhas de "Pagamentos do mês": a fatura de cada banco,
+ * os gastos adicionados à mão e as despesas fixas (as pagas vêm pelo id da regra, sem o prefixo).
+ */
+export function faltaPagar({
+  bancos,
+  bancosPagos,
+  manuais,
+  fixas,
+  fixasPagas,
+}: {
+  bancos: BancoAgregado[];
+  bancosPagos: readonly string[];
+  manuais: Transacao[];
+  fixas: Transacao[];
+  fixasPagas: ReadonlySet<string>;
+}): { itens: number; emAberto: number; valor: number } {
+  const linhas = [
+    ...bancos.map((b) => ({ valor: b.total, paga: bancosPagos.includes(b.banco) })),
+    ...manuais.map((t) => ({ valor: t.valor, paga: t.pago === true })),
+    ...fixas.map((t) => ({
+      valor: t.valor,
+      paga: fixasPagas.has(t.id.slice(PREFIXO_ID_FIXA.length)),
+    })),
+  ];
+  const abertas = linhas.filter((l) => !l.paga);
+  return {
+    itens: linhas.length,
+    emAberto: abertas.length,
+    valor: abertas.reduce((soma, l) => soma + l.valor, 0),
+  };
 }

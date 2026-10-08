@@ -34,6 +34,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
+import { AbasDoRelatorio } from '../components/AbasDoRelatorio';
 import { CartaoDeGanhos } from '../components/CartaoDeGanhos';
 import { DialogoCobrarPessoa } from '../components/DialogoCobrarPessoa';
 import { DialogoNovoGasto } from '../components/DialogoNovoGasto';
@@ -48,6 +49,7 @@ import { TabelaPagamentos } from '../components/TabelaPagamentos';
 import { TagBanco } from '../components/TagBanco';
 import {
   bancosDeFatura,
+  faltaPagar,
   calcularAgregados,
   cobrancasPorPessoa,
   filtrarPorBanco,
@@ -67,6 +69,12 @@ import {
   removerTransacao,
   restaurarTransacao,
 } from '../lib/editarRelatorio';
+import {
+  idDaAba,
+  idDoPainel,
+  type AbaDoRelatorio,
+  type ItemDaAba,
+} from '../lib/abasDoRelatorio';
 import { exportarExcel } from '../lib/exportarExcel';
 import { CORES_CATEGORIA } from '../lib/cores';
 import {
@@ -139,10 +147,14 @@ export function TelaRelatorio({
     setIdsSemCategoria((atuais) => new Set([...atuais, ...ids]));
     setAvisoSemCategoria(true);
   }
+  // Parte do relatório que está aberta. Só na tela; na impressão saem todas.
+  const [aba, setAba] = useState<AbaDoRelatorio>('resumo');
   // Item do "Gastos por banco" que filtra o relatório (um banco ou "Manuais e fixas"). Só na tela.
   const [filtroBanco, setFiltroBanco] = useState<string | null>(null);
   // Último gasto apagado, para o "Desfazer".
-  const [apagado, setApagado] = useState<{ transacao: Transacao; indice: number } | null>(null);
+  const [apagado, setApagado] = useState<{ transacao: Transacao; indice: number } | null>(
+    null
+  );
   // Gasto cujo "cobrar de" está sendo editado no diálogo.
   const [emCobranca, setEmCobranca] = useState<Transacao | null>(null);
 
@@ -168,7 +180,10 @@ export function TelaRelatorio({
     alternar: alternarFixaPaga,
     erro: erroFixasPagas,
   } = useFixasPagas(sessao ? mesDoRelatorio : undefined);
-  const cobrancas = useMemo(() => cobrancasPorPessoa(atual.transacoes), [atual.transacoes]);
+  const cobrancas = useMemo(
+    () => cobrancasPorPessoa(atual.transacoes),
+    [atual.transacoes]
+  );
 
   // Última versão salva no histórico (ou a que abriu a tela). Só quem está logado pode salvar,
   // então só para essa pessoa uma diferença conta como alteração pendente.
@@ -214,10 +229,15 @@ export function TelaRelatorio({
     economia,
     quantidade: qtdOcultos,
   } = useMemo(() => aplicarOcultos(exibido, ocultos), [exibido, ocultos]);
-  const porBancoDoMes = useMemo(() => calcularAgregados(simuladoDoMes).porBanco, [simuladoDoMes]);
+  const porBancoDoMes = useMemo(
+    () => calcularAgregados(simuladoDoMes).porBanco,
+    [simuladoDoMes]
+  );
   // Se o item filtrado some (banco excluído, gastos ocultos), o filtro cai sozinho.
   const filtro =
-    filtroBanco !== null && porBancoDoMes.some((b) => b.banco === filtroBanco) ? filtroBanco : null;
+    filtroBanco !== null && porBancoDoMes.some((b) => b.banco === filtroBanco)
+      ? filtroBanco
+      : null;
   // Todo o resto (totais, gráficos, listas) vê só o item filtrado.
   const filtrado = useMemo(() => filtrarPorBanco(exibido, filtro), [exibido, filtro]);
   const agregadosCompletos = useMemo(() => calcularAgregados(filtrado), [filtrado]);
@@ -227,11 +247,61 @@ export function TelaRelatorio({
   );
   const agregados = useMemo(() => calcularAgregados(simulado), [simulado]);
   const cobrancasFiltradas = useMemo(
-    () => (filtro ? cobrancasPorPessoa(filtrarPorBanco(atual, filtro).transacoes) : cobrancas),
+    () =>
+      filtro ? cobrancasPorPessoa(filtrarPorBanco(atual, filtro).transacoes) : cobrancas,
     [filtro, atual, cobrancas]
   );
   // Gastos manuais e despesas fixas só entram nos pagamentos sem filtro ou com "Manuais e fixas".
   const mostraAvulsos = filtro === null || filtro === BANCO_AVULSO;
+  const bancosDoMes = bancosDeFatura(agregadosCompletos.porBanco);
+  const manuaisDoMes = mostraAvulsos
+    ? atual.transacoes.filter((t) => t.origem === 'manual' && t.valor > 0)
+    : [];
+  const fixasDosPagamentos = sessao && mostraAvulsos ? fixasDoMes : [];
+  const aPagar = faltaPagar({
+    bancos: bancosDoMes,
+    bancosPagos: atual.bancosPagos ?? [],
+    manuais: manuaisDoMes,
+    fixas: fixasDosPagamentos,
+    fixasPagas,
+  });
+  const qtdCategorias = agregados.porCategoria.length;
+  const qtdLancamentos = agregadosCompletos.quantidade;
+  const qtdSemCategoria = pendentesDeCategoria.size;
+  const itensDasAbas: ItemDaAba[] = [
+    {
+      aba: 'resumo',
+      rotulo: 'Resumo',
+      resumo: `${qtdCategorias} ${qtdCategorias === 1 ? 'categoria' : 'categorias'}`,
+    },
+    {
+      aba: 'gastos',
+      rotulo: 'Gastos',
+      resumo:
+        `${qtdLancamentos} ${qtdLancamentos === 1 ? 'lançamento' : 'lançamentos'}` +
+        (qtdSemCategoria > 0 ? `, ${qtdSemCategoria} sem categoria` : ''),
+      aviso:
+        qtdSemCategoria > 0
+          ? `${qtdSemCategoria} ${qtdSemCategoria === 1 ? 'gasto sem categoria' : 'gastos sem categoria'}`
+          : undefined,
+    },
+    {
+      aba: 'pagamentos',
+      rotulo: 'Pagamentos',
+      resumo:
+        aPagar.itens === 0
+          ? 'Cobranças e parcelas'
+          : aPagar.emAberto === 0
+            ? 'Tudo pago'
+            : `${formatarBrl(aPagar.valor)} a pagar`,
+    },
+  ];
+  // Só a aba aberta aparece na tela; na impressão saem todas, uma depois da outra.
+  const estiloDoPainel = (a: AbaDoRelatorio) => ({
+    display: aba === a ? 'block' : 'none',
+    '& > *:first-of-type': { mt: 0 },
+    '@media print': { display: 'block', mb: 3 },
+  });
   const fracaoEconomia = exibido.totalGasto > 0 ? economia / exibido.totalGasto : 0;
   // Os números contam até o valor ao abrir e voltam a contar quando algo muda (ex.: ligar as despesas fixas).
   const totalAnimado = useNumeroAnimado(agregados.totalGasto);
@@ -313,13 +383,29 @@ export function TelaRelatorio({
                 <>
                   O arquivo <strong>{arquivosNaoReconhecidos[0]}</strong> não foi
                   reconhecido e não entrou no relatório. Se quiser incluir esses gastos,{' '}
-                  <strong>adicione-os manualmente</strong> usando o botão abaixo.
+                  <strong>adicione-os manualmente</strong> na aba{' '}
+                  <Link
+                    component="button"
+                    onClick={() => setAba('gastos')}
+                    sx={{ fontSize: 'inherit', verticalAlign: 'baseline' }}
+                  >
+                    Gastos
+                  </Link>
+                  .
                 </>
               ) : (
                 <>
                   {arquivosNaoReconhecidos.length} arquivos não foram reconhecidos:{' '}
                   <strong>{arquivosNaoReconhecidos.join(', ')}</strong>. Adicione-os{' '}
-                  <strong>manualmente</strong> se quiser incluí-los.
+                  <strong>manualmente</strong>, na aba{' '}
+                  <Link
+                    component="button"
+                    onClick={() => setAba('gastos')}
+                    sx={{ fontSize: 'inherit', verticalAlign: 'baseline' }}
+                  >
+                    Gastos
+                  </Link>
+                  , se quiser incluí-los.
                 </>
               )}
             </Alert>
@@ -336,8 +422,16 @@ export function TelaRelatorio({
               {pendentesDeCategoria.size === 1
                 ? '1 gasto não foi categorizado automaticamente e ficou'
                 : `${pendentesDeCategoria.size} gastos não foram categorizados automaticamente e ficaram`}{' '}
-              em <strong>Outros</strong>, com a marca <strong>sem categoria</strong>. Escolha a
-              categoria de cada um na lista abaixo, ou analise a fatura de novo daqui a pouco.
+              em <strong>Outros</strong>, com a marca <strong>sem categoria</strong>.
+              Escolha a categoria de cada um na aba{' '}
+              <Link
+                component="button"
+                onClick={() => setAba('gastos')}
+                sx={{ fontSize: 'inherit', verticalAlign: 'baseline' }}
+              >
+                Gastos
+              </Link>
+              , ou analise a fatura de novo daqui a pouco.
             </Alert>
           )}
 
@@ -354,7 +448,9 @@ export function TelaRelatorio({
           >
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500 }}>
+                <Typography
+                  sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500 }}
+                >
                   Total gasto
                 </Typography>
                 {filtro && (
@@ -367,9 +463,9 @@ export function TelaRelatorio({
                       height: 22,
                       fontSize: 12,
                       fontWeight: 600,
-                      bgcolor: cores.marcaTexto,
-                      color: cores.tinta,
-                      '& .MuiChip-deleteIcon': { color: cores.tinta, opacity: 0.6 },
+                      bgcolor: cores.marcaClara,
+                      color: cores.marcaEscura,
+                      '& .MuiChip-deleteIcon': { color: cores.marcaEscura, opacity: 0.6 },
                     }}
                   />
                 )}
@@ -460,69 +556,6 @@ export function TelaRelatorio({
             )}
           </Paper>
 
-          {/* --- Ajustes do mês: ganhos e despesas fixas, lado a lado ------ */}
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                md:
-                  fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)
-                    ? '1fr 1fr'
-                    : '1fr',
-              },
-              gap: 2,
-              mb: 3,
-              alignItems: 'stretch',
-            }}
-          >
-            {/* --- Ganhos: lista de entradas do mês ----------------------- */}
-            <CartaoDeGanhos
-              ganhos={atual.ganhos}
-              onAdicionar={(g) => setAtual((r) => adicionarGanho(r, g))}
-              onRemover={(i) => setAtual((r) => removerGanho(r, i))}
-              resumo={filtro ? undefined : <ResumoRendaInline agregados={agregados} />}
-            />
-
-            {/* --- Despesas fixas deste mês ----------------------------- */}
-            {(fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)) && (
-              <Paper
-                sx={{
-                  p: { xs: '14px 20px', md: '18px 24px' },
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  flexWrap: 'wrap',
-                  '@media print': { display: 'none' },
-                }}
-              >
-                <Typography variant="body2" sx={{ flex: 1, minWidth: 220 }}>
-                  {!mesDoRelatorio
-                    ? 'Não identificamos o mês desta fatura. Escolha o mês de referência, no resumo acima, para incluir suas despesas fixas.'
-                    : fixasDoMes.length === 0
-                      ? `Nenhuma despesa fixa vale em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}.`
-                      : `Você tem ${fixasDoMes.length} ${fixasDoMes.length === 1 ? 'despesa fixa' : 'despesas fixas'} ${
-                          atual.competencia
-                            ? 'neste mês'
-                            : `em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}`
-                        }, somando ${formatarBrl(totalFixas)}.`}
-                </Typography>
-                {fixasDoMes.length > 0 && (
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={incluirFixas}
-                        onChange={(e) => setIncluirFixas(e.target.checked)}
-                      />
-                    }
-                    label="Incluir no relatório"
-                    sx={{ mr: 0 }}
-                  />
-                )}
-              </Paper>
-            )}
-          </Box>
-
           {/* --- Histórico: salvar este relatório --------------------- */}
           <SalvarNoHistorico
             relatorio={atual}
@@ -532,236 +565,334 @@ export function TelaRelatorio({
             onSalvo={setUltimoSalvo}
           />
 
-          {/* --- Visão geral: destaque e gráficos lado a lado ----------- */}
+          {/* --- Abas: o que muda o relatório inteiro fica acima delas ------ */}
+          <AbasDoRelatorio itens={itensDasAbas} aba={aba} onTrocar={setAba} />
+
           <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'minmax(0,1fr)',
-                md: 'repeat(2, minmax(0,1fr))',
-                lg: 'minmax(0,0.8fr) minmax(0,1.2fr) minmax(0,1fr)',
-              },
-              gap: 3,
-              alignItems: 'stretch',
-            }}
+            role="tabpanel"
+            id={idDoPainel('resumo')}
+            aria-labelledby={idDaAba('resumo')}
+            sx={estiloDoPainel('resumo')}
           >
-            {agregados.maiorCategoria && (
-              <Box
+            {/* --- Visão geral: destaque e gráficos lado a lado ----------- */}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0,1fr)',
+                  md: 'repeat(2, minmax(0,1fr))',
+                  lg: 'minmax(0,0.8fr) minmax(0,1.2fr) minmax(0,1fr)',
+                },
+                gap: 3,
+                alignItems: 'stretch',
+              }}
+            >
+              {agregados.maiorCategoria && (
+                <Box
+                  sx={{
+                    // Em tela média ocupa a linha toda, para os dois gráficos ficarem lado a lado embaixo.
+                    gridColumn: { md: '1 / -1', lg: 'auto' },
+                    bgcolor: cores.tinta,
+                    borderRadius: '14px',
+                    p: '26px 26px 28px',
+                    color: '#fff',
+                    position: 'relative',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <Typography sx={{ fontSize: 14, fontWeight: 500, opacity: 0.8 }}>
+                    Seu maior gasto
+                  </Typography>
+                  {/* O marcador na cor da categoria, como na legenda da rosca. */}
+                  <Box
+                    sx={{ mt: 1.25, display: 'flex', alignItems: 'center', gap: 1.25 }}
+                  >
+                    <Box
+                      aria-hidden
+                      sx={{
+                        width: 14,
+                        height: 14,
+                        borderRadius: '4px',
+                        flexShrink: 0,
+                        bgcolor:
+                          CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff',
+                      }}
+                    />
+                    <Box
+                      component="span"
+                      sx={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em' }}
+                    >
+                      {agregados.maiorCategoria.categoria}
+                    </Box>
+                  </Box>
+                  <Typography
+                    sx={{
+                      ...dinheiro,
+                      fontSize: { xs: '2.1rem', md: '2.6rem' },
+                      letterSpacing: '-0.03em',
+                      mt: 1.5,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {formatarBrl(maiorAnimado)}
+                  </Typography>
+                  <Typography sx={{ mt: 1.5, fontSize: 15, opacity: 0.88 }}>
+                    {formatarPorcentagem(agregados.maiorCategoria.fracao)} da sua fatura
+                  </Typography>
+                </Box>
+              )}
+              <Paper sx={{ p: 3 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
+                  Gastos por categoria
+                </Typography>
+                <GraficoRosca
+                  dados={agregados.porCategoria}
+                  total={agregados.totalGasto}
+                  quantidade={agregados.quantidade}
+                />
+              </Paper>
+              <PainelBancos
+                dados={porBancoDoMes}
+                filtro={filtro}
+                onFiltrar={setFiltroBanco}
+                relatorio={atual}
+                onAlterar={setAtual}
+                onSemCategoria={marcarSemCategoria}
+                onAnalisarArquivos={onAnalisarArquivos}
+              />
+            </Box>
+
+            {/* --- Ajustes do mês: ganhos e despesas fixas, lado a lado ------ */}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  md:
+                    fixasDoMes.length > 0 || (faltaEscolherMes && regrasFixas.length > 0)
+                      ? '1fr 1fr'
+                      : '1fr',
+                },
+                gap: 2,
+                mt: 3,
+                alignItems: 'stretch',
+              }}
+            >
+              {/* --- Ganhos: lista de entradas do mês ----------------------- */}
+              <CartaoDeGanhos
+                ganhos={atual.ganhos}
+                onAdicionar={(g) => setAtual((r) => adicionarGanho(r, g))}
+                onRemover={(i) => setAtual((r) => removerGanho(r, i))}
+                resumo={filtro ? undefined : <ResumoRendaInline agregados={agregados} />}
+              />
+
+              {/* --- Despesas fixas deste mês ----------------------------- */}
+              {(fixasDoMes.length > 0 ||
+                (faltaEscolherMes && regrasFixas.length > 0)) && (
+                <Paper
+                  sx={{
+                    p: { xs: '14px 20px', md: '18px 24px' },
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    flexWrap: 'wrap',
+                    '@media print': { display: 'none' },
+                  }}
+                >
+                  <Typography variant="body2" sx={{ flex: 1, minWidth: 220 }}>
+                    {!mesDoRelatorio
+                      ? 'Não identificamos o mês desta fatura. Escolha o mês de referência, no resumo acima, para incluir suas despesas fixas.'
+                      : fixasDoMes.length === 0
+                        ? `Nenhuma despesa fixa vale em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}.`
+                        : `Você tem ${fixasDoMes.length} ${fixasDoMes.length === 1 ? 'despesa fixa' : 'despesas fixas'} ${
+                            atual.competencia
+                              ? 'neste mês'
+                              : `em ${formatarCompetencia(mesDoRelatorio) ?? mesDoRelatorio}`
+                          }, somando ${formatarBrl(totalFixas)}.`}
+                  </Typography>
+                  {fixasDoMes.length > 0 && (
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={incluirFixas}
+                          onChange={(e) => setIncluirFixas(e.target.checked)}
+                        />
+                      }
+                      label="Incluir no relatório"
+                      sx={{ mr: 0 }}
+                    />
+                  )}
+                </Paper>
+              )}
+            </Box>
+          </Box>
+
+          <Box
+            role="tabpanel"
+            id={idDoPainel('gastos')}
+            aria-labelledby={idDaAba('gastos')}
+            sx={estiloDoPainel('gastos')}
+          >
+            {/* --- Listagem: largura total, para o nome do gasto caber inteiro -- */}
+            <Box>
+              <Paper
                 sx={{
-                  // Em tela média ocupa a linha toda, para os dois gráficos ficarem lado a lado embaixo.
-                  gridColumn: { md: '1 / -1', lg: 'auto' },
-                  bgcolor: cores.tinta,
-                  borderRadius: '14px',
-                  p: '26px 26px 28px',
-                  color: '#fff',
-                  position: 'relative',
                   overflow: 'hidden',
                 }}
               >
-                <Typography sx={{ fontSize: 14, fontWeight: 500, opacity: 0.8 }}>
-                  Seu maior gasto
-                </Typography>
-                {/* A categoria aparece grifada, como no extrato da tela inicial. */}
-                <Box sx={{ mt: 1.25 }}>
-                  <Box
-                    component="span"
-                    sx={{
-                      fontSize: 24,
-                      fontWeight: 700,
-                      letterSpacing: '-0.02em',
-                      px: 0.75,
-                      mx: -0.75,
-                      backgroundImage: `linear-gradient(${CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff'}, ${CORES_CATEGORIA[agregados.maiorCategoria.categoria] ?? '#fff'})`,
-                      backgroundRepeat: 'no-repeat',
-                      backgroundPosition: '0 80%',
-                      backgroundSize: '100% 42%',
-                      // O grifo passa por baixo do nome logo depois de abrir.
-                      animation:
-                        'fc-grifar 700ms cubic-bezier(.3,.7,.2,1) 350ms backwards',
-                    }}
-                  >
-                    {agregados.maiorCategoria.categoria}
-                  </Box>
-                </Box>
-                <Typography
+                {/* Header da listagem */}
+                <Box
                   sx={{
-                    ...dinheiro,
-                    fontSize: { xs: '2.1rem', md: '2.6rem' },
-                    letterSpacing: '-0.03em',
-                    mt: 1.5,
-                    lineHeight: 1,
+                    px: 3,
+                    py: 2.5,
+                    borderBottom: '1px solid',
+                    borderColor: '#EEF0F2',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    flexWrap: 'wrap',
                   }}
                 >
-                  {formatarBrl(maiorAnimado)}
-                </Typography>
-                <Typography sx={{ mt: 1.5, fontSize: 15, opacity: 0.88 }}>
-                  {formatarPorcentagem(agregados.maiorCategoria.fracao)} da sua fatura
-                </Typography>
-              </Box>
-            )}
-            <Paper sx={{ p: 3 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 2.5 }}>
-                Gastos por categoria
-              </Typography>
-              <GraficoRosca
-                dados={agregados.porCategoria}
-                total={agregados.totalGasto}
-                quantidade={agregados.quantidade}
-              />
-            </Paper>
-            <PainelBancos
-              dados={porBancoDoMes}
-              filtro={filtro}
-              onFiltrar={setFiltroBanco}
-              relatorio={atual}
-              onAlterar={setAtual}
-              onSemCategoria={marcarSemCategoria}
-              onAnalisarArquivos={onAnalisarArquivos}
-            />
-          </Box>
-
-          {/* --- Listagem: largura total, para o nome do gasto caber inteiro -- */}
-          <Box sx={{ mt: 3 }}>
-            <Paper
-              sx={{
-                overflow: 'hidden',
-              }}
-            >
-              {/* Header da listagem */}
-              <Box
-                sx={{
-                  px: 3,
-                  py: 2.5,
-                  borderBottom: '1px solid',
-                  borderColor: '#EEF0F2',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <Box>
-                  <Typography sx={{ fontWeight: 700, fontSize: 16 }}>
-                    Onde você gastou
-                  </Typography>
-                  <Typography
-                    sx={{
-                      fontSize: 12.5,
-                      color: 'text.secondary',
-                      mt: 0.25,
-                      '@media print': { display: 'none' },
-                    }}
-                  >
-                    Toque no olho de um gasto para ver quanto você economizaria sem ele.
-                  </Typography>
-                  {filtro && (
-                    <Typography sx={{ fontSize: 12.5, mt: 0.5, '@media print': { display: 'none' } }}>
-                      Mostrando só os gastos de <strong>{filtro}</strong>.{' '}
-                      <Link component="button" onClick={() => setFiltroBanco(null)} sx={{ fontSize: 'inherit', verticalAlign: 'baseline' }}>
-                        Ver todos
-                      </Link>
+                  <Box>
+                    <Typography sx={{ fontWeight: 700, fontSize: 16 }}>
+                      Onde você gastou
                     </Typography>
-                  )}
-                </Box>
-                <Box sx={{ flex: 1 }} />
-                <Button
-                  size="small"
-                  startIcon={<AddCircleOutlineIcon />}
-                  onClick={() => setDialogoAberto(true)}
-                  variant="outlined"
-                  sx={{
-                    borderStyle: 'dashed',
-                    color: 'primary.main',
-                    borderColor: '#B9C0C4',
-                    fontWeight: 600,
-                    fontSize: 13,
-                    height: 36,
-                    '@media print': { display: 'none' },
-                    '&:hover': { borderColor: 'primary.main', bgcolor: '#F3F8F7' },
-                  }}
-                >
-                  Adicionar gasto
-                </Button>
-                <ToggleButtonGroup
-                  size="small"
-                  exclusive
-                  value={ordem}
-                  onChange={(_, v: OrdemTransacao | null) => v && setOrdem(v)}
-                  aria-label="ordenar transações"
-                  sx={{
-                    '@media print': { display: 'none' },
-                    '& .MuiToggleButton-root': {
-                      height: 36,
-                      px: 1.75,
-                      fontSize: 13,
+                    <Typography
+                      sx={{
+                        fontSize: 12.5,
+                        color: 'text.secondary',
+                        mt: 0.25,
+                        '@media print': { display: 'none' },
+                      }}
+                    >
+                      Toque no olho de um gasto para ver quanto você economizaria sem ele.
+                    </Typography>
+                    {filtro && (
+                      <Typography
+                        sx={{
+                          fontSize: 12.5,
+                          mt: 0.5,
+                          '@media print': { display: 'none' },
+                        }}
+                      >
+                        Mostrando só os gastos de <strong>{filtro}</strong>.{' '}
+                        <Link
+                          component="button"
+                          onClick={() => setFiltroBanco(null)}
+                          sx={{ fontSize: 'inherit', verticalAlign: 'baseline' }}
+                        >
+                          Ver todos
+                        </Link>
+                      </Typography>
+                    )}
+                  </Box>
+                  <Box sx={{ flex: 1 }} />
+                  <Button
+                    size="small"
+                    startIcon={<AddCircleOutlineIcon />}
+                    onClick={() => setDialogoAberto(true)}
+                    variant="outlined"
+                    sx={{
+                      borderStyle: 'dashed',
+                      color: 'primary.main',
+                      borderColor: '#B9C0C4',
                       fontWeight: 600,
-                      '&.Mui-selected': {
-                        bgcolor: 'primary.main',
-                        color: '#fff',
-                        '&:hover': { bgcolor: 'primary.dark' },
+                      fontSize: 13,
+                      height: 36,
+                      '@media print': { display: 'none' },
+                      '&:hover': { borderColor: 'primary.main', bgcolor: '#F3F8F7' },
+                    }}
+                  >
+                    Adicionar gasto
+                  </Button>
+                  <ToggleButtonGroup
+                    size="small"
+                    exclusive
+                    value={ordem}
+                    onChange={(_, v: OrdemTransacao | null) => v && setOrdem(v)}
+                    aria-label="ordenar transações"
+                    sx={{
+                      '@media print': { display: 'none' },
+                      '& .MuiToggleButton-root': {
+                        height: 36,
+                        px: 1.75,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        '&.Mui-selected': {
+                          bgcolor: 'primary.main',
+                          color: '#fff',
+                          '&:hover': { bgcolor: 'primary.dark' },
+                        },
                       },
-                    },
-                  }}
-                >
-                  <ToggleButton value="valor">Valor</ToggleButton>
-                  <ToggleButton value="data">Data</ToggleButton>
-                </ToggleButtonGroup>
-              </Box>
+                    }}
+                  >
+                    <ToggleButton value="valor">Valor</ToggleButton>
+                    <ToggleButton value="data">Data</ToggleButton>
+                  </ToggleButtonGroup>
+                </Box>
 
-              {/* Acordeões */}
-              <Box>
-                {agregadosCompletos.porCategoria.map((grupo) => (
-                  <CategoriaAcordeao
-                    key={grupo.categoria}
-                    grupo={grupo}
-                    totalGasto={agregados.totalGasto}
-                    ocultos={ocultos}
-                    semCategoria={pendentesDeCategoria}
-                    onAlternarOculto={alternarOculto}
-                    ordem={ordem}
-                    abertoPorPadrao={telaGrande}
-                    indice={agregadosCompletos.porCategoria.indexOf(grupo)}
-                    onRecategorizar={(id, cat) =>
-                      setAtual((r) => recategorizar(r, id, cat))
-                    }
-                    onRemover={apagarGasto}
-                    onCobrar={setEmCobranca}
-                  />
-                ))}
-              </Box>
-            </Paper>
+                {/* Acordeões */}
+                <Box>
+                  {agregadosCompletos.porCategoria.map((grupo) => (
+                    <CategoriaAcordeao
+                      key={grupo.categoria}
+                      grupo={grupo}
+                      totalGasto={agregados.totalGasto}
+                      ocultos={ocultos}
+                      semCategoria={pendentesDeCategoria}
+                      onAlternarOculto={alternarOculto}
+                      ordem={ordem}
+                      abertoPorPadrao={telaGrande}
+                      indice={agregadosCompletos.porCategoria.indexOf(grupo)}
+                      onRecategorizar={(id, cat) =>
+                        setAtual((r) => recategorizar(r, id, cat))
+                      }
+                      onRemover={apagarGasto}
+                      onCobrar={setEmCobranca}
+                    />
+                  ))}
+                </Box>
+              </Paper>
+            </Box>
           </Box>
 
-          {/* --- Cobrar pessoas: gastos de quem usou o cartão ------------ */}
-          <TabelaCobrancas
-            cobrancas={cobrancasFiltradas}
-            recebidas={atual.cobrancasRecebidas}
-            onAlternarRecebida={(pessoa) => setAtual((r) => alternarCobrancaRecebida(r, pessoa))}
-          />
-
-          {/* --- Pagamentos do mês: fatura de cada banco e despesas fixas ----- */}
-          <TabelaPagamentos
-            bancos={bancosDeFatura(agregadosCompletos.porBanco)}
-            bancosPagos={atual.bancosPagos ?? []}
-            onAlternarBanco={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
-            manuais={
-              mostraAvulsos ? atual.transacoes.filter((t) => t.origem === 'manual' && t.valor > 0) : []
-            }
-            onAlternarManual={(id) => setAtual((r) => alternarGastoPago(r, id))}
-            fixas={sessao && mostraAvulsos ? fixasDoMes : []}
-            fixasPagas={fixasPagas}
-            onAlternarFixa={alternarFixaPaga}
-            erroFixas={erroFixasPagas}
-            mes={mesDoRelatorio}
-          />
-
-          {/* --- Parcelamentos --------------------------------------- */}
-          {agregados.parcelas.length > 0 && (
-            <SecaoParcelas
-              parcelas={agregados.parcelas}
-              total={agregados.totalParcelas}
+          <Box
+            role="tabpanel"
+            id={idDoPainel('pagamentos')}
+            aria-labelledby={idDaAba('pagamentos')}
+            sx={estiloDoPainel('pagamentos')}
+          >
+            {/* --- Pagamentos do mês: fatura de cada banco e despesas fixas ----- */}
+            <TabelaPagamentos
+              bancos={bancosDoMes}
+              bancosPagos={atual.bancosPagos ?? []}
+              onAlternarBanco={(banco) => setAtual((r) => alternarBancoPago(r, banco))}
+              manuais={manuaisDoMes}
+              onAlternarManual={(id) => setAtual((r) => alternarGastoPago(r, id))}
+              fixas={fixasDosPagamentos}
+              fixasPagas={fixasPagas}
+              onAlternarFixa={alternarFixaPaga}
+              erroFixas={erroFixasPagas}
+              mes={mesDoRelatorio}
             />
-          )}
+
+            {/* --- Cobrar pessoas: gastos de quem usou o cartão ------------ */}
+            <TabelaCobrancas
+              cobrancas={cobrancasFiltradas}
+              recebidas={atual.cobrancasRecebidas}
+              onAlternarRecebida={(pessoa) =>
+                setAtual((r) => alternarCobrancaRecebida(r, pessoa))
+              }
+            />
+
+            {/* --- Parcelamentos --------------------------------------- */}
+            {agregados.parcelas.length > 0 && (
+              <SecaoParcelas
+                parcelas={agregados.parcelas}
+                total={agregados.totalParcelas}
+              />
+            )}
+          </Box>
 
           <EspacoPublicidade />
 
@@ -825,7 +956,7 @@ export function TelaRelatorio({
             <Typography sx={{ fontSize: 13.5, lineHeight: 'inherit' }}>
               Sem {qtdOcultos === 1 ? 'esse gasto' : `esses ${qtdOcultos} gastos`}, você
               economiza{' '}
-              <Box component="span" sx={{ ...dinheiro, fontSize: 14, color: '#FFE27A' }}>
+              <Box component="span" sx={{ ...dinheiro, fontSize: 14, color: '#9BDDB9' }}>
                 {formatarBrl(economia)}
               </Box>{' '}
               <Box component="span" sx={{ opacity: 0.75 }}>
@@ -891,7 +1022,11 @@ export function TelaRelatorio({
         onClose={(_, motivo) => motivo !== 'clickaway' && setApagado(null)}
         message={apagado ? `Gasto apagado: ${apagado.transacao.descricao}` : ''}
         action={
-          <Button size="small" onClick={desfazerApagar} sx={{ color: cores.marcaTexto, fontWeight: 700 }}>
+          <Button
+            size="small"
+            onClick={desfazerApagar}
+            sx={{ color: cores.marcaSuave, fontWeight: 700 }}
+          >
             Desfazer
           </Button>
         }
@@ -1286,8 +1421,8 @@ function LinhaTransacao({
                   ml: 1,
                   height: 18,
                   fontSize: 10,
-                  bgcolor: cores.marcaTexto,
-                  color: cores.tinta,
+                  bgcolor: cores.marcaClara,
+                  color: cores.marcaEscura,
                 }}
               />
             )}

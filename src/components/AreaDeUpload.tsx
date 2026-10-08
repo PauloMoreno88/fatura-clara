@@ -48,8 +48,8 @@ export function AreaDeUpload({
         borderWidth: 1.5,
         borderColor: arrastando ? 'primary.main' : cores.marcaSuave,
         borderRadius: '12px',
-        // Ao arrastar, o papel ganha o amarelo do marca-texto.
-        bgcolor: arrastando ? cores.marcaTexto : 'background.paper',
+        // Ao arrastar, o papel ganha o tom claro da marca.
+        bgcolor: arrastando ? cores.marcaClara : 'background.paper',
         transition: 'background-color 120ms, border-color 120ms',
       }}
     >

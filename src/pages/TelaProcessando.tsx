@@ -27,8 +27,8 @@ import type { Categoria } from '../types';
  * Antes, a leitura terminava em menos de um segundo e a tela trocava no meio de
  * uma contagem falsa, que parecia travar em ~20%.
  *
- * O extrato ao lado repete a ideia do produto: as linhas vão sendo grifadas
- * conforme o progresso, e a barra de composição se completa no fim.
+ * O extrato ao lado repete a ideia do produto: as linhas vão ganhando a cor
+ * da categoria conforme o progresso, e a barra de composição se completa no fim.
  */
 
 const PAUSA_EM_PRONTO_MS = 550;
@@ -117,28 +117,46 @@ export function TelaProcessando({
   const etapaDaTela = etapaExibida(progresso, pronto, ETAPAS_PROCESSAMENTO.length);
   const porcentagem = Math.round(progresso * 100);
 
-  // Fase de grifar: ocupa de 35% a 70% e acende uma linha por vez.
-  const faseGrifo = limitar((progresso - LIMITE_ETAPA_1) / (LIMITE_ETAPA_2 - LIMITE_ETAPA_1));
+  // Fase de categorizar: ocupa de 35% a 70% e pinta uma linha por vez.
+  const faseCor = limitar(
+    (progresso - LIMITE_ETAPA_1) / (LIMITE_ETAPA_2 - LIMITE_ETAPA_1)
+  );
   // Fase da composição: de 70% a 100%.
   const faseBarra = limitar((progresso - LIMITE_ETAPA_2) / (1 - LIMITE_ETAPA_2));
   const somaDasLinhas = LINHAS.length;
 
   return (
-    <Container maxWidth="sm" sx={{ py: { xs: 5, md: 9 }, alignSelf: 'center', width: '100%' }}>
+    <Container
+      maxWidth="sm"
+      sx={{ py: { xs: 5, md: 9 }, alignSelf: 'center', width: '100%' }}
+    >
       <Box role="status" aria-live="polite" sx={{ maxWidth: 440, mx: 'auto' }}>
         <PapelDeExtrato>
-          <Typography aria-hidden sx={{ fontFamily: FAMILIA_EXTRATO, fontSize: 12.5, color: 'text.secondary', mb: 2 }}>
+          <Typography
+            aria-hidden
+            sx={{
+              fontFamily: FAMILIA_EXTRATO,
+              fontSize: 12.5,
+              color: 'text.secondary',
+              mb: 2,
+            }}
+          >
             Sua fatura
           </Typography>
 
           <Box aria-hidden sx={{ display: 'grid', rowGap: 1.5 }}>
             {LINHAS.map((linha, i) => {
               const cor = CORES_CATEGORIA[linha.categoria];
-              const grifo = limitar(faseGrifo * somaDasLinhas - i);
+              const pintada = limitar(faseCor * somaDasLinhas - i);
               return (
                 <Box
                   key={linha.categoria}
-                  sx={{ display: 'grid', gridTemplateColumns: '34px 1fr 52px', columnGap: 1.5, alignItems: 'center' }}
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: '34px 1fr 52px',
+                    columnGap: 1.5,
+                    alignItems: 'center',
+                  }}
                 >
                   <Box sx={{ height: 8, borderRadius: 4, bgcolor: cores.linhaSuave }} />
                   <Box sx={{ position: 'relative', height: 14 }}>
@@ -151,19 +169,22 @@ export function TelaProcessando({
                         borderRadius: 4,
                         bgcolor: cores.linha,
                         // Respira enquanto a leitura não terminou; depois fica quieta.
-                        animation: progresso < LIMITE_ETAPA_1 ? `fc-respirar 1.2s ease-in-out ${i * 120}ms infinite` : 'none',
+                        animation:
+                          progresso < LIMITE_ETAPA_1
+                            ? `fc-respirar 1.2s ease-in-out ${i * 120}ms infinite`
+                            : 'none',
                       }}
                     />
-                    {/* Grifo na cor da categoria */}
+                    {/* A linha lida ganha a cor da categoria, da esquerda para a direita. */}
                     <Box
                       sx={{
                         position: 'absolute',
-                        inset: '0 auto 0 -4px',
-                        width: `calc(${linha.largura} + 8px)`,
-                        borderRadius: 3,
-                        bgcolor: `${cor}66`,
+                        inset: '3px auto 3px 0',
+                        width: linha.largura,
+                        borderRadius: 4,
+                        bgcolor: cor,
                         transformOrigin: 'left',
-                        transform: `scaleX(${grifo})`,
+                        transform: `scaleX(${pintada})`,
                       }}
                     />
                   </Box>
@@ -174,14 +195,31 @@ export function TelaProcessando({
           </Box>
 
           {/* Barra de composição: completa-se na última etapa. */}
-          <Box aria-hidden sx={{ borderTop: `1px dashed ${cores.linha}`, mt: 2.5, pt: 2 }}>
-            <Box sx={{ display: 'flex', height: 10, borderRadius: '5px', overflow: 'hidden', gap: '2px', bgcolor: cores.linhaSuave }}>
+          <Box
+            aria-hidden
+            sx={{ borderTop: `1px dashed ${cores.linha}`, mt: 2.5, pt: 2 }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                height: 10,
+                borderRadius: '5px',
+                overflow: 'hidden',
+                gap: '2px',
+                bgcolor: cores.linhaSuave,
+              }}
+            >
               {LINHAS.map((linha, i) => {
                 const fatia = limitar(faseBarra * somaDasLinhas - i);
                 return (
                   <Box
                     key={linha.categoria}
-                    sx={{ flex: 1, bgcolor: CORES_CATEGORIA[linha.categoria], transformOrigin: 'left', transform: `scaleX(${fatia})` }}
+                    sx={{
+                      flex: 1,
+                      bgcolor: CORES_CATEGORIA[linha.categoria],
+                      transformOrigin: 'left',
+                      transform: `scaleX(${fatia})`,
+                    }}
                   />
                 );
               })}
@@ -190,7 +228,14 @@ export function TelaProcessando({
         </PapelDeExtrato>
 
         <Box sx={{ mt: 3, textAlign: 'center' }}>
-          <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 1.5 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'center',
+              gap: 1.5,
+            }}
+          >
             {pronto ? (
               <Box
                 sx={{
@@ -209,9 +254,20 @@ export function TelaProcessando({
             ) : (
               <>
                 <Typography variant="h3" component="h1" sx={{ fontSize: 22 }}>
-                  {ETAPAS_PROCESSAMENTO[Math.min(etapaDaTela, ETAPAS_PROCESSAMENTO.length - 1)]}
+                  {
+                    ETAPAS_PROCESSAMENTO[
+                      Math.min(etapaDaTela, ETAPAS_PROCESSAMENTO.length - 1)
+                    ]
+                  }
                 </Typography>
-                <Typography sx={{ ...dinheiro, fontSize: 18, color: 'primary.main', minWidth: '3.5ch' }}>
+                <Typography
+                  sx={{
+                    ...dinheiro,
+                    fontSize: 18,
+                    color: 'primary.main',
+                    minWidth: '3.5ch',
+                  }}
+                >
                   {porcentagem}%
                 </Typography>
               </>
@@ -219,16 +275,34 @@ export function TelaProcessando({
           </Box>
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {pronto ? 'Abrindo o seu relatório.' : 'Leva alguns segundos. Pode deixar a aba aberta.'}
+            {pronto
+              ? 'Abrindo o seu relatório.'
+              : 'Leva alguns segundos. Pode deixar a aba aberta.'}
           </Typography>
 
           {/* Etapas, no mesmo ritmo da barra */}
-          <Box component="ol" sx={{ listStyle: 'none', m: 0, mt: 2.5, p: 0, display: 'inline-flex', flexDirection: 'column', gap: 0.75, textAlign: 'left' }}>
+          <Box
+            component="ol"
+            sx={{
+              listStyle: 'none',
+              m: 0,
+              mt: 2.5,
+              p: 0,
+              display: 'inline-flex',
+              flexDirection: 'column',
+              gap: 0.75,
+              textAlign: 'left',
+            }}
+          >
             {ETAPAS_PROCESSAMENTO.map((etapa, i) => {
               const feita = i < etapaDaTela;
               const atual = i === etapaDaTela && !pronto;
               return (
-                <Box component="li" key={etapa} sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                <Box
+                  component="li"
+                  key={etapa}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}
+                >
                   <Box
                     sx={{
                       width: 18,
@@ -239,16 +313,25 @@ export function TelaProcessando({
                       justifyContent: 'center',
                       flexShrink: 0,
                       bgcolor: feita ? 'primary.main' : 'transparent',
-                      border: feita ? 'none' : `2px solid ${atual ? cores.marca : cores.linha}`,
+                      border: feita
+                        ? 'none'
+                        : `2px solid ${atual ? cores.marca : cores.linha}`,
                       color: '#fff',
                       transition: 'background-color 200ms',
                     }}
                   >
-                    {feita && <CheckIcon sx={{ fontSize: 13, animation: 'fc-surgir 250ms ease both' }} />}
+                    {feita && (
+                      <CheckIcon
+                        sx={{ fontSize: 13, animation: 'fc-surgir 250ms ease both' }}
+                      />
+                    )}
                   </Box>
                   <Typography
                     variant="body2"
-                    sx={{ fontWeight: atual ? 650 : 400, color: feita || atual ? 'text.primary' : 'text.secondary' }}
+                    sx={{
+                      fontWeight: atual ? 650 : 400,
+                      color: feita || atual ? 'text.primary' : 'text.secondary',
+                    }}
                   >
                     {etapa}
                   </Typography>
@@ -257,8 +340,26 @@ export function TelaProcessando({
             })}
           </Box>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'text.secondary', mt: 3 }}>
-            <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'secondary.main', flexShrink: 0 }} />
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 1,
+              color: 'text.secondary',
+              mt: 3,
+            }}
+          >
+            <Box
+              component="span"
+              sx={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                bgcolor: 'secondary.main',
+                flexShrink: 0,
+              }}
+            />
             <Typography variant="caption" sx={{ fontWeight: 500 }}>
               A leitura acontece no seu navegador. O arquivo não é enviado nem guardado.
             </Typography>

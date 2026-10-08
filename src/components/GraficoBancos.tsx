@@ -156,7 +156,7 @@ export function GraficoBancos({
                     borderRadius: '8px',
                     // Mais claro que o trilho da barra, para ele continuar visível.
                     bgcolor: escolhido ? FUNDO_DO_ESCOLHIDO : 'transparent',
-                    boxShadow: escolhido ? `inset 3px 0 0 ${cores.marcaTexto}` : 'none',
+                    boxShadow: escolhido ? `inset 3px 0 0 ${cores.marca}` : 'none',
                     '&:hover': { bgcolor: FUNDO_DO_ESCOLHIDO },
                     '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
                   }}
