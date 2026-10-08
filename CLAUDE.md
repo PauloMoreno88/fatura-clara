@@ -77,6 +77,7 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 | `functions/api/comparacao.ts` | Totais por mês e categoria para a comparação |
 | `functions/api/despesas-fixas/` | Regras de despesa fixa: `GET/POST`, `PATCH/DELETE /:id` |
 | `functions/api/conta/` | LGPD: `DELETE /api/conta` (exclui tudo) e `GET /api/conta/exportar` |
+| `functions/_resumo.ts`, `_salvarFatura.ts`, `api/faturas/[mes]/resumo.ts` | Resumo mensal: agregados, prompt, validação, limite diário e a rota; `substituirMes` salva o mês preservando o resumo |
 | `functions/_faturas.ts`, `_comparacao.ts`, `_despesasFixas.ts`, `_d1.ts` | Lógica pura/validação (Zod) das rotas acima e tipos do D1 |
 | `migrations/*.sql` | Esquema do D1 (aplicar com `wrangler d1 migrations apply`) |
 | `src/lib/historico.ts`, `despesasFixasApi.ts`, `conta.ts` | Clientes das rotas autenticadas (`chamarApi`) |
@@ -115,7 +116,9 @@ App web que analisa faturas de cartão de crédito em PDF e mostra para onde o d
 
 **Aparência: a fatura passada a limpo.** Sem grifo de marca-texto (decisão do dono em 2026-10-08): a categoria aparece como marcador (quadradinho na cor dela) antes do nome, e estados ativos usam a cor da marca (`cores.marca`, `marcaClara`); valores em R$ sempre com `...dinheiro` (fonte de extrato); texto em sentence case, sem rótulos em caixa alta.
 
-**Só descrições viajam ao servidor.** Valores, datas e parcelas ficam no navegador. A chamada ao Gemini envia apenas `string[]` de descrições.
+**Só descrições viajam ao servidor** (na categorização). Valores, datas e parcelas ficam no navegador. A chamada ao Gemini envia apenas `string[]` de descrições. **Exceção: o resumo mensal** (logado, mês já salvo) envia ao Gemini só agregados calculados no servidor a partir do D1 (totais, por categoria, variação sobre o mês salvo anterior, ganhos, parcelas, quantidade), nunca descrição, banco, loja nem `cobrarDe`.
+
+**Resumo mensal em texto.** Ao "Salvar no histórico" o app gera 3 ou 4 frases (`POST /api/faturas/:mes/resumo`, `functions/_resumo.ts`), guardadas em `fatura.resumo`/`resumoGeradoEm` (migração 0010). Salvar nunca depende da IA: se falhar, aparece "Gerar resumo". Salvar de novo o mesmo mês copia o resumo para o registro novo (`substituirMes` em `_salvarFatura.ts`) e a tela pergunta se a pessoa quer gerar outro (`DialogoNovoResumo`). Limite de 10 por pessoa/dia na tabela `resumoUso` (falha da IA devolve a geração). Os agregados usam só as transações salvas (sem despesas fixas, como `/api/comparacao`). Aparece no topo da aba Resumo e no histórico (`BlocoDoResumo`, `useResumoMensal`).
 
 **Navegação é máquina de estados**, não React Router. `Etapa` em `App.tsx`: `inicial → processando → relatorio | debug | erro`, mais `historico`, `comparacao` e `fixas` (telas de quem está logado).
 

@@ -9,7 +9,9 @@ import Typography from '@mui/material/Typography';
 import { FalhaNoHistorico, salvarFatura } from '../lib/historico';
 import { entrarComGoogle, useSession } from '../lib/authCliente';
 import { ID_BOTAO_SALVAR } from '../lib/irParaSalvar';
+import { DialogoNovoResumo } from './DialogoNovoResumo';
 import { cores } from '../theme/theme';
+import type { ResumoMensal } from '../lib/useResumoMensal';
 import type { Relatorio } from '../types';
 
 type Estado = 'parado' | 'salvando' | 'salvo' | 'erro';
@@ -23,6 +25,7 @@ export function SalvarNoHistorico({
   mes,
   seletorNoResumo,
   pendente,
+  resumo,
   onSalvo,
 }: {
   relatorio: Relatorio;
@@ -32,6 +35,8 @@ export function SalvarNoHistorico({
   seletorNoResumo: boolean;
   /** Há alterações que ainda não foram para o histórico. */
   pendente: boolean;
+  /** Resumo em texto do mês: gerado depois de salvar, sem nunca atrapalhar o salvamento. */
+  resumo: ResumoMensal;
   /** Chamado com o relatório exatamente como foi salvo. */
   onSalvo: (salvo: Relatorio) => void;
 }) {
@@ -46,9 +51,11 @@ export function SalvarNoHistorico({
     setEstado('salvando');
     const enviado = relatorio;
     try {
-      await salvarFatura(enviado, mesEscolhido);
+      const resumoAnterior = await salvarFatura(enviado, mesEscolhido);
       setEstado('salvo');
       onSalvo(enviado);
+      // O mês já está salvo: a IA pode falhar à vontade, o botão "Gerar resumo" aparece no lugar.
+      resumo.aoSalvar(mesEscolhido, resumoAnterior);
     } catch (erro) {
       const motivo = erro instanceof FalhaNoHistorico ? erro.motivo : 'indisponivel';
       setMensagemErro(
@@ -95,7 +102,9 @@ export function SalvarNoHistorico({
           >
             <Typography variant="body2" sx={{ flex: 1 }}>
               Ao salvar, enviamos as transações (descrição, valor, data e categoria) ao
-              seu histórico privado. O arquivo original da fatura nunca é enviado.
+              seu histórico privado. O arquivo original da fatura nunca é enviado. Também
+              escrevemos um resumo do mês com IA, a partir de totais por categoria, sem lojas
+              nem nomes.
             </Typography>
             <Button
               id={ID_BOTAO_SALVAR}
@@ -125,6 +134,11 @@ export function SalvarNoHistorico({
             </Alert>
           )}
           {estado === 'erro' && <Alert severity="error">{mensagemErro}</Alert>}
+          <DialogoNovoResumo
+            aberto={resumo.estado.perguntando}
+            onGerar={() => void resumo.gerar(mesEscolhido)}
+            onManter={resumo.manter}
+          />
         </Stack>
       )}
     </Paper>

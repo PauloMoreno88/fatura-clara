@@ -126,6 +126,8 @@ export interface ResumoFatura {
   ganhos: number;
   /** Itens a pagar no mês (fatura de cada banco, gastos manuais e despesas fixas) e quantos já estão pagos. */
   pagamentos: { total: number; pagos: number };
+  /** Resumo em texto do mês (Gemini), se já foi gerado. */
+  resumo?: string;
 }
 
 /** Soma os ganhos guardados (JSON da coluna "fatura.ganhos"). Coluna corrompida soma zero. */

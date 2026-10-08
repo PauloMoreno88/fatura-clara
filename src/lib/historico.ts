@@ -17,6 +17,7 @@ export type MotivoFalhaHistorico =
   | 'invalido'
   | 'limite'
   | 'mes-ocupado'
+  | 'limite-diario'
   | 'indisponivel'
   | 'rede';
 
@@ -40,6 +41,8 @@ export interface ResumoFatura {
   atualizadoEm: string;
   /** Itens a pagar no mês (fatura de cada banco e despesas fixas) e quantos já estão pagos. */
   pagamentos: { total: number; pagos: number };
+  /** Resumo em texto do mês (Gemini), se já foi gerado. */
+  resumo?: string;
 }
 
 const resumosSchema = z.object({
@@ -52,6 +55,7 @@ const resumosSchema = z.object({
       quantidade: z.number(),
       atualizadoEm: z.string(),
       pagamentos: z.object({ total: z.number(), pagos: z.number() }),
+      resumo: z.string().optional(),
     })
   ),
 });
@@ -76,6 +80,8 @@ const relatorioSalvoSchema = z.object({
   ganhos: z.array(z.object({ descricao: z.string(), valor: z.number() })),
   bancosPagos: z.array(z.string()).default([]),
   cobrancasRecebidas: z.array(z.string()).default([]),
+  resumo: z.string().optional(),
+  resumoGeradoEm: z.string().optional(),
 });
 
 /** Chamada à API autenticada (cookie de sessão). Traduz falhas em `FalhaNoHistorico`. */
@@ -94,6 +100,8 @@ export async function chamarApi(url: string, init?: RequestInit): Promise<unknow
   if (resposta.status === 401) throw new FalhaNoHistorico('nao-autenticado');
   if (resposta.status === 400) throw new FalhaNoHistorico('invalido');
   if (resposta.status === 409) throw new FalhaNoHistorico('limite');
+  // Só o resumo mensal responde 429 entre as rotas autenticadas.
+  if (resposta.status === 429) throw new FalhaNoHistorico('limite-diario');
   if (!resposta.ok) throw new FalhaNoHistorico('indisponivel');
 
   try {
@@ -112,7 +120,9 @@ export async function listarFaturas(): Promise<ResumoFatura[]> {
 export async function carregarFatura(competencia: string): Promise<Relatorio> {
   const validado = relatorioSalvoSchema.safeParse(await chamarApi(`/api/faturas/${competencia}`));
   if (!validado.success) throw new FalhaNoHistorico('indisponivel');
-  return validado.data;
+  const { resumo, resumoGeradoEm, ...salvo } = validado.data;
+  // Veio do histórico: o mês está salvo, com ou sem resumo.
+  return { ...salvo, resumoMensal: { texto: resumo, geradoEm: resumoGeradoEm } };
 }
 
 /** O que o "Salvar no histórico" envia de um relatório (sem o mês). */
@@ -147,13 +157,41 @@ export function mesmoConteudo(a: Relatorio, b: Relatorio): boolean {
   return JSON.stringify(conteudoParaSalvar(a)) === JSON.stringify(conteudoParaSalvar(b));
 }
 
-/** Salva (ou substitui) o relatório do mês. */
-export async function salvarFatura(relatorio: Relatorio, competencia: string): Promise<void> {
-  await chamarApi('/api/faturas', {
+const salvoSchema = z.object({
+  resumo: z.string().optional(),
+  resumoGeradoEm: z.string().optional(),
+});
+
+/**
+ * Salva (ou substitui) o relatório do mês. Devolve o resumo em texto que o mês já tinha, se tinha:
+ * salvar de novo não o apaga, e a tela pergunta se a pessoa quer gerar outro.
+ */
+export async function salvarFatura(
+  relatorio: Relatorio,
+  competencia: string
+): Promise<{ texto?: string; geradoEm?: string }> {
+  const resposta = await chamarApi('/api/faturas', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ competencia, ...conteudoParaSalvar(relatorio) }),
   });
+  const validado = salvoSchema.safeParse(resposta);
+  return validado.success
+    ? { texto: validado.data.resumo, geradoEm: validado.data.resumoGeradoEm }
+    : {};
+}
+
+const resumoGeradoSchema = z.object({ resumo: z.string(), resumoGeradoEm: z.string() });
+
+/** Gera (ou gera de novo) o resumo em texto de um mês já salvo. Só agregados saem do servidor. */
+export async function gerarResumoDoMes(
+  competencia: string
+): Promise<{ texto: string; geradoEm: string }> {
+  const validado = resumoGeradoSchema.safeParse(
+    await chamarApi(`/api/faturas/${competencia}/resumo`, { method: 'POST' })
+  );
+  if (!validado.success) throw new FalhaNoHistorico('indisponivel');
+  return { texto: validado.data.resumo, geradoEm: validado.data.resumoGeradoEm };
 }
 
 /**

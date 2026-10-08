@@ -1,16 +1,8 @@
-import {
-  COLUNAS_TRANSACAO,
-  LINHAS_POR_INSERT,
-  faturaEntradaSchema,
-  deCentavos,
-  somarGanhos,
-  totalEmCentavos,
-  valoresDaTransacao,
-} from '../../_faturas';
+import { faturaEntradaSchema, deCentavos, somarGanhos } from '../../_faturas';
 import type { ResumoFatura } from '../../_faturas';
 import { recalcularPagamentos } from '../../_pagamentos';
+import { substituirMes } from '../../_salvarFatura';
 import { obterUsuarioId, origemPermitida, responderJson } from '../../_sessao';
-import type { ComandoD1 } from '../../_d1';
 import type { EnvAuth } from '../../_auth';
 
 /**
@@ -33,7 +25,7 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const { results } = await env.DB.prepare(
-    `SELECT f."mesRef", f."totalCentavos", f."ganhos", f."atualizadoEm", f."pagamentosTotal", f."pagamentosPagos",
+    `SELECT f."mesRef", f."totalCentavos", f."ganhos", f."atualizadoEm", f."pagamentosTotal", f."pagamentosPagos", f."resumo",
             (SELECT COUNT(*) FROM "transacao" t WHERE t."faturaId" = f."id") AS quantidade
        FROM "fatura" f
       WHERE f."userId" = ?
@@ -47,6 +39,7 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
       atualizadoEm: string;
       pagamentosTotal: number;
       pagamentosPagos: number;
+      resumo: string | null;
       quantidade: number;
     }>();
 
@@ -57,6 +50,7 @@ export const onRequestGet = async ({ request, env }: Contexto): Promise<Response
     quantidade: r.quantidade,
     atualizadoEm: r.atualizadoEm,
     pagamentos: { total: r.pagamentosTotal, pagos: r.pagamentosPagos },
+    ...(r.resumo ? { resumo: r.resumo } : {}),
   }));
 
   return responderJson(200, { faturas });
@@ -78,69 +72,21 @@ export const onRequestPost = async ({ request, env }: Contexto): Promise<Respons
 
   const validado = faturaEntradaSchema.safeParse(corpo);
   if (!validado.success) return responderJson(400, { erro: 'entrada-invalida' });
-  const { competencia, transacoes, ganhos, bancosPagos, cobrancasRecebidas } = validado.data;
+  const { competencia } = validado.data;
 
-  const db = env.DB;
-  const agora = new Date().toISOString();
-  const faturaId = crypto.randomUUID();
-
-  const comandos: ComandoD1[] = [
-    // Substitui o mês inteiro: apaga as transações e a fatura antigas, se houver.
-    db
-      .prepare(
-        `DELETE FROM "transacao" WHERE "userId" = ? AND "faturaId" IN
-           (SELECT "id" FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?)`
-      )
-      .bind(usuarioId, usuarioId, competencia),
-    db
-      .prepare(`DELETE FROM "fatura" WHERE "userId" = ? AND "mesRef" = ?`)
-      .bind(usuarioId, competencia),
-    db
-      .prepare(
-        `INSERT INTO "fatura" ("id","userId","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm")
-         VALUES (?,?,?,?,?,?,?,?,?)`
-      )
-      .bind(
-        faturaId,
-        usuarioId,
-        competencia,
-        totalEmCentavos(transacoes),
-        JSON.stringify(ganhos),
-        JSON.stringify(bancosPagos),
-        JSON.stringify(cobrancasRecebidas),
-        agora,
-        agora
-      ),
-  ];
-
-  for (let i = 0; i < transacoes.length; i += LINHAS_POR_INSERT) {
-    const lote = transacoes.slice(i, i + LINHAS_POR_INSERT);
-    const marcadores = lote
-      .map(() => `(${new Array(COLUNAS_TRANSACAO.length).fill('?').join(',')})`)
-      .join(',');
-    const valores = lote.flatMap((t) =>
-      valoresDaTransacao(t, { id: crypto.randomUUID(), faturaId, usuarioId })
-    );
-    comandos.push(
-      db
-        .prepare(
-          `INSERT INTO "transacao"
-             (${COLUNAS_TRANSACAO.map((c) => `"${c}"`).join(',')})
-           VALUES ${marcadores}`
-        )
-        .bind(...valores)
-    );
-  }
-
+  let anterior;
   try {
-    // Uma transação só: ou o mês é substituído por inteiro, ou nada muda.
-    await db.batch(comandos);
+    anterior = await substituirMes(env.DB, usuarioId, validado.data);
   } catch (erro) {
     // O conteúdo da fatura nunca vai para o log; só o tipo da falha.
     console.error('falha ao salvar fatura:', erro instanceof Error ? erro.name : 'desconhecido');
     return responderJson(500, { erro: 'falha-ao-salvar' });
   }
 
-  await recalcularPagamentos(db, usuarioId);
-  return responderJson(200, { competencia });
+  await recalcularPagamentos(env.DB, usuarioId);
+  // Devolve o resumo que já existia: a tela pergunta se a pessoa quer gerar um novo.
+  return responderJson(200, {
+    competencia,
+    ...(anterior?.resumo ? { resumo: anterior.resumo, resumoGeradoEm: anterior.resumoGeradoEm } : {}),
+  });
 };

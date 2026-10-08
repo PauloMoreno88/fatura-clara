@@ -35,6 +35,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { AbasDoRelatorio } from '../components/AbasDoRelatorio';
+import { BlocoDoResumo } from '../components/BlocoDoResumo';
 import { CartaoDeGanhos } from '../components/CartaoDeGanhos';
 import { DialogoCobrarPessoa } from '../components/DialogoCobrarPessoa';
 import { DialogoNovoGasto } from '../components/DialogoNovoGasto';
@@ -91,6 +92,7 @@ import { localDoSeletorDeMes } from '../lib/mesDoRelatorio';
 import { aplicarOcultos, podeOcultar } from '../lib/simulacao';
 import { useDespesasFixas } from '../lib/useDespesasFixas';
 import { useFixasPagas } from '../lib/useFixasPagas';
+import { useResumoMensal } from '../lib/useResumoMensal';
 import { useNumeroAnimado } from '../lib/useNumeroAnimado';
 import { cores, dinheiro } from '../theme/theme';
 import type { Agregados, CategoriaAgregada, OrdemTransacao } from '../lib/agregados';
@@ -169,6 +171,11 @@ export function TelaRelatorio({
     atual.competencia ??
     (/^\d{4}-(0[1-9]|1[0-2])$/.test(mesEscolhido) ? mesEscolhido : undefined);
   const { data: sessao } = useSession();
+  // Resumo em texto do mês. Só existe para mês salvo: aberto do histórico ou logo após salvar.
+  const resumoMensal = useResumoMensal({
+    mes: relatorio.resumoMensal ? relatorio.competencia : undefined,
+    ...relatorio.resumoMensal,
+  });
   const localDoSeletor = localDoSeletorDeMes(atual.competencia, !!sessao);
   const faltaEscolherMes = localDoSeletor === 'resumo' && !mesDoRelatorio;
   const fixasDoMes = useMemo(
@@ -562,6 +569,7 @@ export function TelaRelatorio({
             mes={mesEscolhido}
             seletorNoResumo={localDoSeletor === 'resumo'}
             pendente={pendente}
+            resumo={resumoMensal}
             onSalvo={setUltimoSalvo}
           />
 
@@ -574,6 +582,16 @@ export function TelaRelatorio({
             aria-labelledby={idDaAba('resumo')}
             sx={estiloDoPainel('resumo')}
           >
+            {sessao && resumoMensal.estado.mes && (
+              <Box sx={{ mb: 3, '@media print': { display: 'none' } }}>
+                <BlocoDoResumo
+                  texto={resumoMensal.estado.texto}
+                  gerando={resumoMensal.estado.gerando}
+                  erro={resumoMensal.estado.erro}
+                  onGerar={() => void resumoMensal.gerar(resumoMensal.estado.mes!)}
+                />
+              </Box>
+            )}
             {/* --- Visão geral: destaque e gráficos lado a lado ----------- */}
             <Box
               sx={{

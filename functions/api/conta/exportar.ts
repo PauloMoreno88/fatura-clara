@@ -21,9 +21,9 @@ export const onRequestGet = async ({
   const [usuario, faturas, transacoes, fixas, fixasPagas] = await Promise.all([
     db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
     db
-      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
+      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm","resumo","resumoGeradoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
       .bind(usuarioId)
-      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string }>(),
+      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string; resumo: string | null; resumoGeradoEm: string | null }>(),
     db
       .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal","pago" FROM "transacao" WHERE "userId" = ?`)
       .bind(usuarioId)
@@ -72,6 +72,8 @@ export const onRequestGet = async ({
         cobrancasRecebidas,
         salvaEm: f.criadoEm,
         atualizadaEm: f.atualizadoEm,
+        resumo: f.resumo,
+        resumoGeradoEm: f.resumoGeradoEm,
         transacoes: transacoes.results
           .filter((t) => t.faturaId === f.id)
           .map((t) => ({
