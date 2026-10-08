@@ -18,7 +18,7 @@ export const onRequestGet = async ({
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const db = env.DB;
-  const [usuario, faturas, transacoes, fixas, fixasPagas] = await Promise.all([
+  const [usuario, faturas, transacoes, fixas, fixasPagas, orcamentos] = await Promise.all([
     db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
     db
       .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
@@ -48,6 +48,10 @@ export const onRequestGet = async ({
       .prepare(`SELECT p."mesRef", p."pagoEm", d."descricao" FROM "despesaFixaPaga" p JOIN "despesaFixa" d ON d."id" = p."despesaId" WHERE p."userId" = ? ORDER BY p."mesRef"`)
       .bind(usuarioId)
       .all<{ mesRef: string; pagoEm: string; descricao: string }>(),
+    db
+      .prepare(`SELECT "categoria","valorCentavos","inicioMes" FROM "orcamentoCategoria" WHERE "userId" = ? ORDER BY "inicioMes","categoria"`)
+      .bind(usuarioId)
+      .all<{ categoria: string; valorCentavos: number; inicioMes: string }>(),
   ]);
 
   const corpo = {
@@ -98,6 +102,12 @@ export const onRequestGet = async ({
       descricao: p.descricao,
       mes: p.mesRef,
       pagoEm: p.pagoEm,
+    })),
+    // valor 0 = a meta foi removida a partir desse mês.
+    orcamentosPorCategoria: orcamentos.results.map((o) => ({
+      categoria: o.categoria,
+      valor: deCentavos(o.valorCentavos),
+      aPartirDe: o.inicioMes,
     })),
   };
 
