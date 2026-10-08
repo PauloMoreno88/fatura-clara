@@ -40,7 +40,7 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
     titulo: 'O que guardamos se você criar uma conta',
     paragrafos: [
       'Do Google, recebemos o seu nome e o seu e-mail, para identificar a sua conta. Não recebemos a sua senha do Google. Para manter você conectado, usamos um cookie de sessão, necessário para o login funcionar.',
-      'Quando você clica em "Salvar no histórico", guardamos as transações daquele mês: descrição, valor, data, categoria e parcelas, além dos ganhos que você informou, dos bancos que marcou como pagos, dos nomes que você escreveu para cobrar gastos de outras pessoas e de quem já pagou. Quando você cadastra uma despesa fixa, guardamos a descrição, o valor, a categoria e o período, além dos meses em que você a marcou como paga. Nunca guardamos o arquivo PDF ou CSV da fatura, nem o texto bruto dele.',
+      'Quando você clica em "Salvar no histórico", guardamos as transações daquele mês: descrição, valor, data, categoria e parcelas, além dos ganhos que você informou, dos bancos que marcou como pagos, dos nomes que você escreveu para cobrar gastos de outras pessoas e de quem já pagou. Quando você cadastra uma despesa fixa, guardamos a descrição, o valor, a categoria e o período, além dos meses em que você a marcou como paga. Quando você define uma meta de gasto por categoria, guardamos a categoria, o valor e o mês a partir do qual ela vale. Nunca guardamos o arquivo PDF ou CSV da fatura, nem o texto bruto dele.',
       'Esses dados ficam em um banco de dados da Cloudflare, ligados somente à sua conta. Só você os vê. Não vendemos nem compartilhamos esses dados com ninguém.',
     ],
   },
@@ -48,7 +48,7 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
     titulo: 'Seus direitos: baixar e excluir',
     paragrafos: [
       'Pelo menu da sua conta, no canto superior direito, você pode baixar tudo o que guardamos sobre você em um arquivo, usando "Baixar meus dados".',
-      'Também pode apagar a conta com "Excluir minha conta". A exclusão remove de uma vez as faturas salvas, as despesas fixas e o seu login, sem como desfazer. Você também pode apagar apenas um mês, na tela de histórico, ou uma despesa fixa, na tela de despesas fixas.',
+      'Também pode apagar a conta com "Excluir minha conta". A exclusão remove de uma vez as faturas salvas, as despesas fixas, as metas por categoria e o seu login, sem como desfazer. Você também pode apagar apenas um mês, na tela de histórico, ou uma despesa fixa, na tela de despesas fixas.',
     ],
   },
   {

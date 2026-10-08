@@ -16,6 +16,7 @@ import Typography from '@mui/material/Typography';
 import { AreaDeUpload } from '../components/AreaDeUpload';
 import { ExtratoExemplo } from '../components/ExtratoExemplo';
 import { GraficoMeses } from '../components/GraficoMeses';
+import { ResumoOrcamentoPainel } from '../components/ResumoOrcamentoPainel';
 import type { DestinoDoSistema } from '../components/LayoutSistema';
 import { useSession } from '../lib/authCliente';
 import { compararMeses } from '../lib/comparacao';
@@ -196,6 +197,7 @@ export function TelaPainel({
             </Grid>
             <Grid size={{ xs: 12, md: 4 }} sx={{ minWidth: 0 }}>
               <Stack spacing={3}>
+                <ResumoOrcamentoPainel meses={mesesComFixas} ultimo={ultimo} />
                 <CartaoFixas ativas={fixasAtivas} onGerenciar={() => onNavegar('fixas')} />
                 {faltaAlgo && <PrimeirosPassos passos={passos} onNavegar={onNavegar} compacto />}
               </Stack>
