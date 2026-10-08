@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { categoriaSchema } from './schema';
 import type { MesAgregado } from './comparacao';
+import type { MesAnual } from './visaoAnual';
 import type { Relatorio } from '../types';
 
 /**
@@ -215,6 +216,42 @@ export async function carregarComparacao(): Promise<MesAgregado[]> {
     throw new FalhaNoHistorico('indisponivel');
   }
   const validado = comparacaoSchema.safeParse(json);
+  if (!validado.success) throw new FalhaNoHistorico('indisponivel');
+  return validado.data.meses;
+}
+
+const visaoAnualSchema = z.object({
+  meses: z.array(
+    z.object({
+      competencia: z.string(),
+      total: z.number(),
+      porBanco: z.record(z.string(), z.number()),
+      porPessoa: z.record(z.string(), z.number()),
+    })
+  ),
+});
+
+/** Totais por mês × banco e mês × pessoa dos últimos 12 meses salvos, do mais antigo ao mais recente. */
+export async function carregarVisaoAnual(): Promise<MesAnual[]> {
+  let resposta: Response;
+  try {
+    resposta = await fetch('/api/comparacao-anual', {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new FalhaNoHistorico('rede');
+  }
+  if (resposta.status === 401) throw new FalhaNoHistorico('nao-autenticado');
+  if (!resposta.ok) throw new FalhaNoHistorico('indisponivel');
+
+  let json: unknown;
+  try {
+    json = await resposta.json();
+  } catch {
+    throw new FalhaNoHistorico('indisponivel');
+  }
+  const validado = visaoAnualSchema.safeParse(json);
   if (!validado.success) throw new FalhaNoHistorico('indisponivel');
   return validado.data.meses;
 }

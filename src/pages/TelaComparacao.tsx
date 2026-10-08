@@ -8,17 +8,22 @@ import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Tooltip from '@mui/material/Tooltip';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { AreaDaTela } from '../components/AreaDaTela';
 import { GraficoMeses } from '../components/GraficoMeses';
+import { VisaoAnual } from '../components/VisaoAnual';
 import { compararMeses } from '../lib/comparacao';
 import { CORES_CATEGORIA } from '../lib/cores';
 import { formatarBrl, formatarCompetencia, formatarPorcentagem } from '../lib/formato';
 import { fixasDoMes, somarFixasAosMeses } from '../lib/despesasFixas';
 import { listarDespesasFixas } from '../lib/despesasFixasApi';
 import { carregarComparacao, FalhaNoHistorico } from '../lib/historico';
+import { MIN_MESES_VISAO_ANUAL } from '../lib/visaoAnual';
 import { cores, dinheiro } from '../theme/theme';
 import type { DespesaFixa } from '../lib/despesasFixas';
 import type { MesAgregado, MudancaCategoria } from '../lib/comparacao';
@@ -46,6 +51,7 @@ export function TelaComparacao() {
   const [para, setPara] = useState('');
   const [fixas, setFixas] = useState<DespesaFixa[]>([]);
   const [incluirFixas, setIncluirFixas] = useState(true);
+  const [modo, setModo] = useState<'mensal' | 'anual'>('mensal');
 
   useEffect(() => {
     let ativo = true;
@@ -87,10 +93,37 @@ export function TelaComparacao() {
     [mesesSalvos, fixas, incluirFixas]
   );
   // O interruptor só aparece se alguma despesa fixa de fato vale em algum mês salvo.
+  const anualLiberada = mesesSalvos.length >= MIN_MESES_VISAO_ANUAL;
   const fixasEmUso = mesesSalvos.some((m) => fixasDoMes(fixas, m.competencia).length > 0);
 
   return (
     <AreaDaTela titulo="Comparar meses">
+
+      {estado.tipo === 'pronto' && estado.meses.length >= 2 && (
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          color="primary"
+          value={anualLiberada ? modo : 'mensal'}
+          onChange={(_, novo) => novo && setModo(novo)}
+          aria-label="Tipo de comparação"
+          sx={{ mb: 2, display: 'flex', width: 'fit-content' }}
+        >
+          <ToggleButton value="mensal">Entre dois meses</ToggleButton>
+          {/* O span deixa o tooltip aparecer mesmo com o botão desativado. */}
+          <Tooltip title={anualLiberada ? '' : 'A visão anual fica disponível com pelo menos 3 meses salvos'}>
+            <span>
+              <ToggleButton
+                value="anual"
+                disabled={!anualLiberada}
+                sx={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}
+              >
+                Visão anual
+              </ToggleButton>
+            </span>
+          </Tooltip>
+        </ToggleButtonGroup>
+      )}
 
       {estado.tipo === 'pronto' && estado.meses.length >= 2 && fixasEmUso && (
         <FormControlLabel
@@ -115,7 +148,11 @@ export function TelaComparacao() {
         </Paper>
       )}
 
-      {estado.tipo === 'pronto' && estado.meses.length >= 2 && (
+      {estado.tipo === 'pronto' && anualLiberada && modo === 'anual' && (
+        <VisaoAnual fixas={fixas} incluirFixas={incluirFixas} />
+      )}
+
+      {estado.tipo === 'pronto' && estado.meses.length >= 2 && modo === 'mensal' && (
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography sx={{ fontWeight: 650, fontSize: 17, mb: 2 }}>Gasto total por mês</Typography>
