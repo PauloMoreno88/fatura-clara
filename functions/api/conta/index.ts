@@ -15,15 +15,18 @@ export const onRequestDelete = async ({
   request: Request;
   env: EnvAuth;
 }): Promise<Response> => {
-  if (!origemPermitida(request, env)) return responderJson(403, { erro: 'origem-nao-permitida' });
+  if (!origemPermitida(request, env))
+    return responderJson(403, { erro: 'origem-nao-permitida' });
 
   const usuarioId = await obterUsuarioId(request, env);
-  if (usuarioId === 'config-ausente' || !env.DB) return responderJson(500, { erro: 'config-ausente' });
+  if (usuarioId === 'config-ausente' || !env.DB)
+    return responderJson(500, { erro: 'config-ausente' });
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const db = env.DB;
   try {
     await db.batch([
+      db.prepare(`DELETE FROM "planejamentoFuturo" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "transacao" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "fatura" WHERE "userId" = ?`).bind(usuarioId),
       db.prepare(`DELETE FROM "resumoUso" WHERE "userId" = ?`).bind(usuarioId),
@@ -35,7 +38,10 @@ export const onRequestDelete = async ({
       db.prepare(`DELETE FROM "user" WHERE "id" = ?`).bind(usuarioId),
     ]);
   } catch (erro) {
-    console.error('falha ao excluir conta:', erro instanceof Error ? erro.name : 'desconhecido');
+    console.error(
+      'falha ao excluir conta:',
+      erro instanceof Error ? erro.name : 'desconhecido'
+    );
     return responderJson(500, { erro: 'falha-ao-excluir' });
   }
 

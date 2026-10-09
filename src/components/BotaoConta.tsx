@@ -22,10 +22,16 @@ interface Props {
   onAbrirFixas?: () => void;
   /** Botão em largura total, para a barra lateral. */
   larguraTotal?: boolean;
+  onSair?: () => void;
 }
 
 /** Entrar, ou o menu da conta. Sem sessão, o app inteiro segue funcionando. */
-export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = false }: Props) {
+export function BotaoConta({
+  onAbrirHistorico,
+  onAbrirFixas,
+  larguraTotal = false,
+  onSair,
+}: Props) {
   const { data, isPending } = useSession();
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
@@ -58,7 +64,9 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
       await sair().catch(() => undefined);
       window.location.assign('/');
     } catch {
-      setErro('Não foi possível excluir agora. Seus dados continuam como estavam. Tente de novo.');
+      setErro(
+        'Não foi possível excluir agora. Seus dados continuam como estavam. Tente de novo.'
+      );
       setExcluindo(false);
     }
   }
@@ -112,11 +120,19 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
             <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, lineHeight: 1.25 }}>
               {data.user.name}
             </Typography>
-            <Typography noWrap variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25 }}>
+            <Typography
+              noWrap
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: 'block', lineHeight: 1.25 }}
+            >
               {data.user.email}
             </Typography>
           </Box>
-          <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
+          <ExpandMoreIcon
+            fontSize="small"
+            sx={{ color: 'text.secondary', flexShrink: 0 }}
+          />
         </Box>
       ) : (
         <Button
@@ -128,7 +144,9 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
           aria-expanded={ancora !== null}
           sx={{ maxWidth: 170 }}
         >
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span
+            style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
             {primeiroNome}
           </span>
         </Button>
@@ -140,14 +158,20 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
         onClose={fechar}
         // Na barra lateral o botão fica no pé da tela: o menu abre para cima.
         anchorOrigin={larguraTotal ? { vertical: 'top', horizontal: 'left' } : undefined}
-        transformOrigin={larguraTotal ? { vertical: 'bottom', horizontal: 'left' } : undefined}
+        transformOrigin={
+          larguraTotal ? { vertical: 'bottom', horizontal: 'left' } : undefined
+        }
       >
-        {onAbrirHistorico && <MenuItem onClick={ir(onAbrirHistorico)}>Histórico</MenuItem>}
+        {onAbrirHistorico && (
+          <MenuItem onClick={ir(onAbrirHistorico)}>Histórico</MenuItem>
+        )}
         {onAbrirFixas && <MenuItem onClick={ir(onAbrirFixas)}>Despesas fixas</MenuItem>}
         {(onAbrirHistorico || onAbrirFixas) && <Divider />}
         <MenuItem
           onClick={ir(() => {
-            void baixarMeusDados().catch(() => setErro('Não foi possível baixar seus dados agora.'));
+            void baixarMeusDados().catch(() =>
+              setErro('Não foi possível baixar seus dados agora.')
+            );
           })}
         >
           Baixar meus dados
@@ -164,7 +188,8 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
         <Divider />
         <MenuItem
           onClick={ir(() => {
-            void sair();
+            if (onSair) onSair();
+            else void sair();
           })}
         >
           Sair
@@ -185,10 +210,12 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
           <Typography component="ul" sx={{ pl: 2.5, m: 0, mb: 1.5 }}>
             <li>todas as faturas que você salvou no histórico;</li>
             <li>as suas despesas fixas;</li>
+            <li>a sua Visão futura e os ajustes do planejamento;</li>
             <li>o seu login (nome e e-mail).</li>
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Se quiser guardar uma cópia, cancele e use <strong>Baixar meus dados</strong> antes.
+            Se quiser guardar uma cópia, cancele e use <strong>Baixar meus dados</strong>{' '}
+            antes.
           </Typography>
           {erro && (
             <Alert severity="error" sx={{ mt: 2 }}>
@@ -200,7 +227,12 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
           <Button onClick={() => setConfirmandoExclusao(false)} disabled={excluindo}>
             Cancelar
           </Button>
-          <Button color="error" variant="contained" onClick={() => void confirmarExclusao()} disabled={excluindo}>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => void confirmarExclusao()}
+            disabled={excluindo}
+          >
             {excluindo ? 'Excluindo…' : 'Excluir tudo'}
           </Button>
         </DialogActions>
@@ -211,7 +243,13 @@ export function BotaoConta({ onAbrirHistorico, onAbrirFixas, larguraTotal = fals
         <Alert
           severity="error"
           onClose={() => setErro('')}
-          sx={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: (t) => t.zIndex.snackbar }}
+          sx={{
+            position: 'fixed',
+            bottom: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: (t) => t.zIndex.snackbar,
+          }}
         >
           {erro}
         </Alert>

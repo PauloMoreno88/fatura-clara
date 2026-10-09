@@ -45,6 +45,13 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
     ],
   },
   {
+    titulo: 'A Visão futura',
+    paragrafos: [
+      'Quando você inicia um planejamento na Visão futura, guardamos uma cópia do último mês salvo como referência e uma versão editável para o próximo mês. Os ajustes de gastos e renda são salvos automaticamente na sua conta, para você retomar depois. Mantemos um único planejamento por pessoa; substituir a cópia pede confirmação.',
+      'O planejamento não altera as faturas reais nem as regras de despesas fixas. Sua criação e edição não usam IA. Os dados do planejamento também entram em "Baixar meus dados" e são removidos ao excluir sua conta.',
+    ],
+  },
+  {
     titulo: 'O resumo do mês escrito por IA',
     paragrafos: [
       'Ao salvar um mês, escrevemos um resumo de três ou quatro frases sobre ele. Para isso, e só para isso, enviamos à IA números somados do mês: o total, o total de cada categoria, quanto cada categoria variou em relação ao mês salvo anterior, os ganhos que você informou, quanto está em parcelas e quantos gastos o mês teve.',
@@ -86,9 +93,9 @@ export function PaginaPrivacidade() {
             color="text.secondary"
             sx={{ fontWeight: 400 }}
           >
-            Resposta curta: o seu arquivo é lido dentro do seu navegador e não é enviado. Só
-            guardamos algo se você criar uma conta e pedir para salvar. A resposta longa
-            está abaixo.
+            Resposta curta: o seu arquivo é lido dentro do seu navegador e não é enviado.
+            Só guardamos algo se você criar uma conta e pedir para salvar. A resposta
+            longa está abaixo.
           </Typography>
           <div>
             <SeloPrivacidade />
@@ -116,8 +123,8 @@ export function PaginaPrivacidade() {
               Fale com a gente sobre os seus dados
             </Typography>
             <Typography variant="body1" color="text.secondary">
-              Para pedir acesso, correção ou exclusão de dados, ou tirar qualquer dúvida de
-              privacidade, escreva para{' '}
+              Para pedir acesso, correção ou exclusão de dados, ou tirar qualquer dúvida
+              de privacidade, escreva para{' '}
               <a href={`mailto:${EMAIL_CONTATO}`}>{EMAIL_CONTATO}</a>.
             </Typography>
           </Stack>

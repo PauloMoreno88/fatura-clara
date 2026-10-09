@@ -16,10 +16,12 @@ export function DialogoSairSemSalvar({
   aberto,
   onContinuar,
   onSair,
+  tipo = 'relatorio',
 }: {
   aberto: boolean;
   onContinuar: () => void;
   onSair: () => void;
+  tipo?: 'relatorio' | 'planejamento';
 }) {
   // Ao continuar editando, o foco vai para o "Salvar no histórico" (e não volta ao
   // botão que abriu o diálogo) só depois que ele termina de fechar.
@@ -39,7 +41,16 @@ export function DialogoSairSemSalvar({
       slotProps={{
         transition: {
           onExited: () => {
-            if (levarAoSalvar.current) irParaSalvar();
+            if (levarAoSalvar.current && tipo === 'relatorio') irParaSalvar();
+            if (levarAoSalvar.current && tipo === 'planejamento') {
+              const titulo = document.querySelector<HTMLElement>(
+                '[data-visao-futura] h2'
+              );
+              if (titulo) {
+                titulo.tabIndex = -1;
+                titulo.focus({ preventScroll: true });
+              }
+            }
             levarAoSalvar.current = false;
           },
         },
@@ -48,8 +59,9 @@ export function DialogoSairSemSalvar({
       <DialogTitle>Sair sem salvar?</DialogTitle>
       <DialogContent>
         <Typography>
-          Você mudou este relatório e ainda não salvou no histórico. Se sair agora, as alterações
-          se perdem.
+          {tipo === 'planejamento'
+            ? 'Seu planejamento tem alterações que ainda não foram salvas. Aguarde o salvamento ou tente novamente antes de sair. Se sair agora, as alterações pendentes podem se perder.'
+            : 'Você mudou este relatório e ainda não salvou no histórico. Se sair agora, as alterações se perdem.'}
         </Typography>
       </DialogContent>
       <DialogActions>

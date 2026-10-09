@@ -437,6 +437,324 @@
   }
 }
 
+/* Demonstração da Visão futura: uma sequência curta, com opção de repetir. */
+.futuro-demo {
+  position: relative;
+  background: #f6f7f7;
+  border: 1px solid #dde3e5;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 18px 45px #26303a0a;
+  font-size: 14px;
+}
+.futuro-demo__cabecalho {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px;
+  background: #26303a;
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.futuro-demo__cabecalho span:last-child {
+  color: #a8cbc9;
+}
+.futuro-demo__linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 64px;
+  gap: 12px;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid #dde3e5;
+  background: #fff;
+}
+.futuro-demo__linha strong {
+  font-size: 13px;
+  text-align: right;
+}
+.futuro-demo__acao,
+.futuro-demo__editar {
+  position: relative;
+  text-align: center;
+  padding: 6px 0;
+  border-radius: 6px;
+  border: 1px solid #a8cbc9;
+  color: #0a6e6c;
+  font-size: 12px;
+}
+.futuro-demo__acao::after,
+.futuro-demo__editar::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid #0a6e6c;
+  border-radius: 10px;
+  opacity: 0;
+  animation: futuro-demo-toque 8s both;
+}
+.futuro-demo__editar::after {
+  animation-name: futuro-demo-toque-editar;
+}
+.futuro-demo__assinatura > span:first-child,
+.futuro-demo__assinatura > strong {
+  animation: futuro-demo-retirar 8s both;
+}
+.futuro-demo__cursor {
+  position: absolute;
+  right: 42px;
+  top: 84px;
+  opacity: 0;
+  animation: futuro-demo-cursor 8s both;
+  pointer-events: none;
+}
+.futuro-demo__valor {
+  position: relative;
+  height: 18px;
+}
+.futuro-demo__valor span {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.futuro-demo__valor span:first-child {
+  animation: futuro-demo-valor-antigo 8s both;
+}
+.futuro-demo__valor span:last-child {
+  animation: futuro-demo-valor-novo 8s both;
+}
+.futuro-demo__resultado {
+  padding: 22px 20px;
+  background: #e1f0ef;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  color: #085a59;
+}
+.futuro-demo__resultado > span {
+  font-size: 13px;
+}
+.futuro-demo__resultado strong {
+  position: relative;
+  width: 100px;
+  height: 30px;
+  font-size: 24px;
+}
+.futuro-demo__resultado strong span {
+  position: absolute;
+  right: 0;
+  animation: futuro-demo-total-zero 8s both;
+}
+.futuro-demo__resultado strong span:nth-child(2) {
+  animation-name: futuro-demo-total-meio;
+}
+.futuro-demo__resultado strong span:nth-child(3) {
+  animation-name: futuro-demo-total-final;
+}
+.futuro-demo__legenda {
+  position: relative;
+  margin: 0;
+  padding: 16px 20px;
+  min-height: 50px;
+  box-sizing: border-box;
+  color: #566470;
+  font-size: 12px;
+}
+.futuro-demo__legenda span {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  animation: futuro-demo-texto-inicio 8s both;
+}
+.futuro-demo__legenda span:nth-child(2) {
+  animation-name: futuro-demo-texto-meio;
+}
+.futuro-demo__legenda span:nth-child(3) {
+  animation-name: futuro-demo-texto-final;
+}
+@keyframes futuro-demo-cursor {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translate(20px, 20px);
+  }
+  16%,
+  26% {
+    opacity: 1;
+    transform: translate(0);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+  36%,
+  45% {
+    opacity: 1;
+    transform: translateY(70px);
+  }
+  49% {
+    opacity: 1;
+    transform: translateY(70px) scale(0.85);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: translateY(70px);
+  }
+}
+@keyframes futuro-demo-toque {
+  0%,
+  27% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  31% {
+    opacity: 0.65;
+  }
+  38%,
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes futuro-demo-toque-editar {
+  0%,
+  46% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.65;
+  }
+  57%,
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes futuro-demo-retirar {
+  0%,
+  29% {
+    opacity: 1;
+    text-decoration: none;
+  }
+  33%,
+  100% {
+    opacity: 0.45;
+    text-decoration: line-through;
+  }
+}
+@keyframes futuro-demo-valor-antigo {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes futuro-demo-valor-novo {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes futuro-demo-total-zero {
+  0%,
+  29% {
+    opacity: 1;
+  }
+  33%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes futuro-demo-total-meio {
+  0%,
+  29% {
+    opacity: 0;
+  }
+  34%,
+  50% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes futuro-demo-total-final {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes futuro-demo-texto-inicio {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes futuro-demo-texto-meio {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  40%,
+  65% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes futuro-demo-texto-final {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  70%,
+  100% {
+    opacity: 1;
+  }
+}
+@media (max-width: 600px) {
+  .futuro-demo__cursor {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #0a6e6c55;
+    border: 2px solid #0a6e6c;
+  }
+  .futuro-demo__cursor svg {
+    display: none;
+  }
+  .futuro-demo__linha {
+    grid-template-columns: minmax(0, 1fr) 68px 56px;
+    gap: 8px;
+    padding-inline: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .transicao-mes {
     clip-path: none;

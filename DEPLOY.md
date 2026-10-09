@@ -83,6 +83,17 @@ estiver vazio, a página de privacidade não mostra nenhum canal de contato, e a
 
 ## 3. GitHub ✅
 
+**Visão futura (migração 0011):** antes de publicar o código que usa o planejamento,
+aplique `npx wrangler d1 migrations apply spybank --remote`. A migração adiciona a tabela
+`planejamentoFuturo` (um cenário por conta, com referência imutável e controle de versão).
+Ela também é usada pela exportação e exclusão da conta, portanto deve existir antes do deploy.
+Para desenvolvimento, use `npx wrangler d1 migrations apply spybank --local`.
+
+O menu **Visão futura** só está disponível com sessão. Sem meses salvos, a tela orienta
+a salvar uma fatura. **Iniciar planejamento** cria a cópia do último mês e salva na conta;
+edições posteriores são salvas automaticamente. Mudança de referência e restauração da
+cópia pedem confirmação antes de substituir o cenário.
+
 Feito: repositório **privado** em https://github.com/PauloMoreno88/fatura-clara, branch `main`.
 Antes do primeiro commit foi conferido que `.dev.vars`, `.env.local`, `faturasPadrao/` (faturas
 reais), `.wrangler/` e `.claude/settings.local.json` ficam de fora, e uma varredura no conteúdo

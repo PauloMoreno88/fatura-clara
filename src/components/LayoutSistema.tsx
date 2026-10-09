@@ -5,6 +5,7 @@ import CompareArrowsOutlinedIcon from '@mui/icons-material/CompareArrowsOutlined
 import EventRepeatOutlinedIcon from '@mui/icons-material/EventRepeatOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined';
+import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
@@ -18,13 +19,34 @@ import { filtrarArquivos } from '../lib/arquivo';
 import { visualmenteOculto } from '../theme/a11y';
 import { cores } from '../theme/theme';
 
-export type DestinoDoSistema = 'painel' | 'historico' | 'comparacao' | 'fixas';
+export type DestinoDoSistema = 'painel' | 'historico' | 'comparacao' | 'fixas' | 'futuro';
 
 const ITENS: { destino: DestinoDoSistema; rotulo: string; icone: ReactNode }[] = [
-  { destino: 'painel', rotulo: 'Painel', icone: <SpaceDashboardOutlinedIcon fontSize="small" /> },
-  { destino: 'historico', rotulo: 'Histórico', icone: <HistoryOutlinedIcon fontSize="small" /> },
-  { destino: 'comparacao', rotulo: 'Comparar meses', icone: <CompareArrowsOutlinedIcon fontSize="small" /> },
-  { destino: 'fixas', rotulo: 'Despesas fixas', icone: <EventRepeatOutlinedIcon fontSize="small" /> },
+  {
+    destino: 'painel',
+    rotulo: 'Painel',
+    icone: <SpaceDashboardOutlinedIcon fontSize="small" />,
+  },
+  {
+    destino: 'historico',
+    rotulo: 'Histórico',
+    icone: <HistoryOutlinedIcon fontSize="small" />,
+  },
+  {
+    destino: 'comparacao',
+    rotulo: 'Comparar meses',
+    icone: <CompareArrowsOutlinedIcon fontSize="small" />,
+  },
+  {
+    destino: 'futuro',
+    rotulo: 'Visão futura',
+    icone: <TrendingUpOutlinedIcon fontSize="small" />,
+  },
+  {
+    destino: 'fixas',
+    rotulo: 'Despesas fixas',
+    icone: <EventRepeatOutlinedIcon fontSize="small" />,
+  },
 ];
 
 /**
@@ -38,6 +60,7 @@ export function LayoutSistema({
   ativo,
   onNavegar,
   onNovaFatura,
+  onSair,
 }: {
   children: ReactNode;
   /** Qual item do menu está ativo (a tela atual). */
@@ -45,6 +68,7 @@ export function LayoutSistema({
   onNavegar: (destino: DestinoDoSistema) => void;
   /** Arquivos escolhidos no botão "Nova fatura". */
   onNovaFatura: (arquivos: File[]) => void;
+  onSair: () => void;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
 
@@ -141,7 +165,11 @@ export function LayoutSistema({
         <Box sx={{ px: 0.5, pt: 0.5, pb: 2.5 }}>{marca}</Box>
         {novaFatura(false)}
 
-        <Box component="nav" aria-label="Principal" sx={{ mt: 2.5, display: 'grid', gap: 0.5 }}>
+        <Box
+          component="nav"
+          aria-label="Principal"
+          sx={{ mt: 2.5, display: 'grid', gap: 0.5 }}
+        >
           {ITENS.map((item) => {
             const selecionado = item.destino === ativo;
             return (
@@ -171,7 +199,10 @@ export function LayoutSistema({
                   boxShadow: selecionado ? `inset 3px 0 0 ${cores.marca}` : 'none',
                   transition: 'background-color 150ms',
                   '&:hover': { bgcolor: selecionado ? cores.marcaClara : cores.papel },
-                  '&:focus-visible': { outline: `2px solid ${cores.marca}`, outlineOffset: 2 },
+                  '&:focus-visible': {
+                    outline: `2px solid ${cores.marca}`,
+                    outlineOffset: 2,
+                  },
                 }}
               >
                 {item.icone}
@@ -183,12 +214,22 @@ export function LayoutSistema({
 
         <Box sx={{ flex: 1 }} />
 
-        <BotaoConta larguraTotal />
+        <BotaoConta larguraTotal onSair={onSair} />
         <Box sx={{ display: 'flex', gap: 2, px: 0.5, pt: 2 }}>
-          <Link href="/como-funciona.html" underline="hover" variant="body2" color="text.secondary">
+          <Link
+            href="/como-funciona.html"
+            underline="hover"
+            variant="body2"
+            color="text.secondary"
+          >
             Como funciona
           </Link>
-          <Link href="/privacidade.html" underline="hover" variant="body2" color="text.secondary">
+          <Link
+            href="/privacidade.html"
+            underline="hover"
+            variant="body2"
+            color="text.secondary"
+          >
             Privacidade
           </Link>
         </Box>
@@ -206,11 +247,13 @@ export function LayoutSistema({
             '@media print': { display: 'none' },
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, height: 58 }}>
+          <Box
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, height: 58 }}
+          >
             {marca}
             <Box sx={{ flex: 1 }} />
             {novaFatura(true)}
-            <BotaoConta />
+            <BotaoConta onSair={onSair} />
           </Box>
           <Tabs
             value={ativo ?? false}
@@ -218,7 +261,11 @@ export function LayoutSistema({
             variant="scrollable"
             scrollButtons={false}
             aria-label="Principal"
-            sx={{ px: 1, minHeight: 44, '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontWeight: 600 } }}
+            sx={{
+              px: 1,
+              minHeight: 44,
+              '& .MuiTab-root': { minHeight: 44, textTransform: 'none', fontWeight: 600 },
+            }}
           >
             {ITENS.map((item) => (
               <Tab key={item.destino} value={item.destino} label={item.rotulo} />

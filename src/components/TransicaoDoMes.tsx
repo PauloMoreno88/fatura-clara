@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { formatarCompetencia, inicialMaiuscula } from '../lib/formato';
 
 export interface AberturaDoMes {
-  tipo?: 'mes' | 'comparacao' | 'analise';
+  tipo?: 'mes' | 'comparacao' | 'analise' | 'futuro';
   meses?: [string, string];
   competencia: string;
   x: number;
@@ -70,7 +70,9 @@ export function TransicaoDoMes({
       aria-label={
         abertura.tipo === 'comparacao'
           ? 'Abrindo comparação de meses'
-          : 'Abrindo relatório'
+          : abertura.tipo === 'futuro'
+            ? 'Criando planejamento do próximo mês'
+            : 'Abrindo relatório'
       }
       aria-busy={abertura.fase !== 'revelando'}
     >
@@ -130,7 +132,9 @@ export function TransicaoDoMes({
             ? 'DOIS MESES, UM NOVO OLHAR'
             : abertura.tipo === 'analise'
               ? 'ANÁLISE CONCLUÍDA'
-              : 'SEU MÊS, EM DETALHES'}
+              : abertura.tipo === 'futuro'
+                ? 'SEU PRÓXIMO MÊS COMEÇA AQUI'
+                : 'SEU MÊS, EM DETALHES'}
         </p>
         <h2>
           {abertura.tipo === 'comparacao'
@@ -148,7 +152,9 @@ export function TransicaoDoMes({
               ? 'Preparando a comparação…'
               : abertura.tipo === 'analise'
                 ? 'Vamos descobrir para onde foi o dinheiro.'
-                : 'Abrindo seu relatório…'}
+                : abertura.tipo === 'futuro'
+                  ? 'Criando sua cópia para planejar…'
+                  : 'Abrindo seu relatório…'}
         </p>
         <div className="transicao-mes__trilho" aria-hidden="true">
           <span />

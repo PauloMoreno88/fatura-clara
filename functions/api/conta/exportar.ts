@@ -1,4 +1,5 @@
 import { deCentavos } from '../../_faturas';
+import { lerPlanejamento } from '../../_visaoFutura';
 import { obterUsuarioId, responderJson } from '../../_sessao';
 import type { EnvAuth } from '../../_auth';
 
@@ -14,18 +15,46 @@ export const onRequestGet = async ({
   env: EnvAuth;
 }): Promise<Response> => {
   const usuarioId = await obterUsuarioId(request, env);
-  if (usuarioId === 'config-ausente' || !env.DB) return responderJson(500, { erro: 'config-ausente' });
+  if (usuarioId === 'config-ausente' || !env.DB)
+    return responderJson(500, { erro: 'config-ausente' });
   if (!usuarioId) return responderJson(401, { erro: 'nao-autenticado' });
 
   const db = env.DB;
-  const [usuario, faturas, transacoes, fixas, fixasPagas, orcamentos, usoDoResumo] = await Promise.all([
-    db.prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`).bind(usuarioId).first(),
+  const [
+    usuario,
+    faturas,
+    transacoes,
+    fixas,
+    fixasPagas,
+    orcamentos,
+    usoDoResumo,
+    planejamentoFuturo,
+  ] = await Promise.all([
     db
-      .prepare(`SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm","resumo","resumoGeradoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`)
+      .prepare(`SELECT "name","email","createdAt" FROM "user" WHERE "id" = ?`)
       .bind(usuarioId)
-      .all<{ id: string; mesRef: string; totalCentavos: number; ganhos: string; bancosPagos: string; cobrancasRecebidas: string; criadoEm: string; atualizadoEm: string; resumo: string | null; resumoGeradoEm: string | null }>(),
+      .first(),
     db
-      .prepare(`SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal","pago" FROM "transacao" WHERE "userId" = ?`)
+      .prepare(
+        `SELECT "id","mesRef","totalCentavos","ganhos","bancosPagos","cobrancasRecebidas","criadoEm","atualizadoEm","resumo","resumoGeradoEm" FROM "fatura" WHERE "userId" = ? ORDER BY "mesRef"`
+      )
+      .bind(usuarioId)
+      .all<{
+        id: string;
+        mesRef: string;
+        totalCentavos: number;
+        ganhos: string;
+        bancosPagos: string;
+        cobrancasRecebidas: string;
+        criadoEm: string;
+        atualizadoEm: string;
+        resumo: string | null;
+        resumoGeradoEm: string | null;
+      }>(),
+    db
+      .prepare(
+        `SELECT "faturaId","descricao","valorCentavos","data","categoria","origem","banco","cobrarDe","parcelaAtual","parcelaTotal","pago" FROM "transacao" WHERE "userId" = ?`
+      )
       .bind(usuarioId)
       .all<{
         faturaId: string;
@@ -41,26 +70,42 @@ export const onRequestGet = async ({
         pago: number;
       }>(),
     db
-      .prepare(`SELECT "descricao","valorCentavos","categoria","inicioMes","fimMes" FROM "despesaFixa" WHERE "userId" = ? ORDER BY "inicioMes"`)
+      .prepare(
+        `SELECT "descricao","valorCentavos","categoria","inicioMes","fimMes" FROM "despesaFixa" WHERE "userId" = ? ORDER BY "inicioMes"`
+      )
       .bind(usuarioId)
-      .all<{ descricao: string; valorCentavos: number; categoria: string; inicioMes: string; fimMes: string | null }>(),
+      .all<{
+        descricao: string;
+        valorCentavos: number;
+        categoria: string;
+        inicioMes: string;
+        fimMes: string | null;
+      }>(),
     db
-      .prepare(`SELECT p."mesRef", p."pagoEm", d."descricao" FROM "despesaFixaPaga" p JOIN "despesaFixa" d ON d."id" = p."despesaId" WHERE p."userId" = ? ORDER BY p."mesRef"`)
+      .prepare(
+        `SELECT p."mesRef", p."pagoEm", d."descricao" FROM "despesaFixaPaga" p JOIN "despesaFixa" d ON d."id" = p."despesaId" WHERE p."userId" = ? ORDER BY p."mesRef"`
+      )
       .bind(usuarioId)
       .all<{ mesRef: string; pagoEm: string; descricao: string }>(),
     db
-      .prepare(`SELECT "categoria","valorCentavos","inicioMes" FROM "orcamentoCategoria" WHERE "userId" = ? ORDER BY "inicioMes","categoria"`)
+      .prepare(
+        `SELECT "categoria","valorCentavos","inicioMes" FROM "orcamentoCategoria" WHERE "userId" = ? ORDER BY "inicioMes","categoria"`
+      )
       .bind(usuarioId)
       .all<{ categoria: string; valorCentavos: number; inicioMes: string }>(),
     db
-      .prepare(`SELECT "dia","quantidade" FROM "resumoUso" WHERE "userId" = ? ORDER BY "dia"`)
+      .prepare(
+        `SELECT "dia","quantidade" FROM "resumoUso" WHERE "userId" = ? ORDER BY "dia"`
+      )
       .bind(usuarioId)
       .all<{ dia: string; quantidade: number }>(),
+    lerPlanejamento(db, usuarioId),
   ]);
 
   const corpo = {
     exportadoEm: new Date().toISOString(),
     conta: usuario,
+    planejamentoFuturo,
     faturas: faturas.results.map((f) => {
       let ganhos: unknown = [];
       let bancosPagos: unknown = [];
@@ -92,7 +137,10 @@ export const onRequestGet = async ({
             origem: t.origem,
             banco: t.banco,
             cobrarDe: t.cobrarDe,
-            parcela: t.parcelaAtual && t.parcelaTotal ? `${t.parcelaAtual}/${t.parcelaTotal}` : null,
+            parcela:
+              t.parcelaAtual && t.parcelaTotal
+                ? `${t.parcelaAtual}/${t.parcelaTotal}`
+                : null,
             ...(t.origem === 'manual' ? { pago: t.pago === 1 } : {}),
           })),
       };

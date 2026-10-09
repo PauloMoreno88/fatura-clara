@@ -7,7 +7,7 @@ import { Layout } from './components/Layout';
 import { LayoutSistema } from './components/LayoutSistema';
 import { TransicaoDoMes } from './components/TransicaoDoMes';
 import type { AberturaDoMes } from './components/TransicaoDoMes';
-import { useSession } from './lib/authCliente';
+import { sair, useSession } from './lib/authCliente';
 import { gerarRelatorio, FalhaNaGeracao } from './lib/gerarRelatorio';
 import { useTurnstile } from './lib/turnstile';
 import { TelaErro } from './pages/TelaErro';
@@ -32,6 +32,9 @@ const TelaRelatorio = lazy(() =>
 const TelaDebugExtracao = lazy(() =>
   import('./pages/TelaDebugExtracao').then((m) => ({ default: m.TelaDebugExtracao }))
 );
+const TelaVisaoFutura = lazy(() =>
+  import('./pages/TelaVisaoFutura').then((m) => ({ default: m.TelaVisaoFutura }))
+);
 
 /**
  * O fluxo principal é uma máquina de estados, não navegação por URL.
@@ -48,16 +51,18 @@ export type Etapa =
   | 'erro'
   | 'historico'
   | 'comparacao'
+  | 'futuro'
   | 'fixas';
 
 /** Etapas que só fazem sentido para quem está logado. */
-const ETAPAS_LOGADAS: Etapa[] = ['historico', 'comparacao', 'fixas'];
+const ETAPAS_LOGADAS: Etapa[] = ['historico', 'comparacao', 'fixas', 'futuro'];
 
 /** Qual item da barra lateral fica ativo em cada etapa. */
 function destinoAtivo(etapa: Etapa): DestinoDoSistema {
   if (etapa === 'historico') return 'historico';
   if (etapa === 'comparacao') return 'comparacao';
   if (etapa === 'fixas') return 'fixas';
+  if (etapa === 'futuro') return 'futuro';
   return 'painel';
 }
 
@@ -120,7 +125,8 @@ export default function App() {
   );
 
   function protegerSaida(acao: () => void) {
-    if (etapa === 'relatorio' && alteracoesPendentes) setSaidaAConfirmar(() => acao);
+    if ((etapa === 'relatorio' || etapa === 'futuro') && alteracoesPendentes)
+      setSaidaAConfirmar(() => acao);
     else acao();
   }
 
@@ -150,6 +156,12 @@ export default function App() {
 
   /** Navegação da barra lateral: descarta qualquer processamento em andamento. */
   function navegar(destino: DestinoDoSistema) {
+    if (
+      destino === destinoAtivo(etapa) &&
+      (etapa === 'futuro' || etapa === 'fixas' || etapa === 'historico')
+    )
+      return;
+    setAlteracoesPendentes(false);
     if (destino === 'comparacao') {
       void abrirComparacao();
       return;
@@ -367,6 +379,14 @@ export default function App() {
       )}
 
       {etapa === 'fixas' && <TelaDespesasFixas />}
+      {etapa === 'futuro' && (
+        <Suspense fallback={<CarregandoTela />}>
+          <TelaVisaoFutura
+            onNavegarPainel={() => protegerSaida(recomecar)}
+            onPendencia={aoMudarPendencia}
+          />
+        </Suspense>
+      )}
 
       {etapa === 'erro' && <TelaErro tipo={tipoErro} onTentarNovamente={recomecar} />}
 
@@ -379,6 +399,7 @@ export default function App() {
       />
 
       <DialogoSairSemSalvar
+        tipo={etapa === 'futuro' ? 'planejamento' : 'relatorio'}
         aberto={saidaAConfirmar !== null}
         onContinuar={() => setSaidaAConfirmar(null)}
         onSair={() => {
@@ -394,8 +415,11 @@ export default function App() {
   const layout = logado ? (
     <LayoutSistema
       ativo={destinoAtivo(etapa)}
-      onNavegar={(destino) => protegerSaida(() => navegar(destino))}
+      onNavegar={(destino) => {
+        if (destino !== etapa) protegerSaida(() => navegar(destino));
+      }}
       onNovaFatura={(arquivos) => protegerSaida(() => void processar(arquivos))}
+      onSair={() => protegerSaida(() => void sair())}
     >
       {conteudo}
     </LayoutSistema>
