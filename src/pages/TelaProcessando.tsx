@@ -31,7 +31,7 @@ import type { Categoria } from '../types';
  * da categoria conforme o progresso, e a barra de composição se completa no fim.
  */
 
-const PAUSA_EM_PRONTO_MS = 550;
+const PAUSA_EM_PRONTO_MS = 180;
 
 const LINHAS: { categoria: Categoria; largura: string }[] = [
   { categoria: 'Mercado', largura: '78%' },
@@ -130,7 +130,12 @@ export function TelaProcessando({
       maxWidth="sm"
       sx={{ py: { xs: 5, md: 9 }, alignSelf: 'center', width: '100%' }}
     >
-      <Box role="status" aria-live="polite" sx={{ maxWidth: 440, mx: 'auto' }}>
+      <Box
+        data-extrato-processando
+        role="status"
+        aria-live="polite"
+        sx={{ maxWidth: 440, mx: 'auto' }}
+      >
         <PapelDeExtrato>
           <Typography
             aria-hidden

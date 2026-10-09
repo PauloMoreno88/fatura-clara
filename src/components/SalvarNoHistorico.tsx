@@ -43,6 +43,7 @@ export function SalvarNoHistorico({
   const { data: sessao, isPending } = useSession();
   const [estado, setEstado] = useState<Estado>('parado');
   const [mensagemErro, setMensagemErro] = useState('');
+  const [confirmacao, setConfirmacao] = useState(0);
   const mesEscolhido = relatorio.competencia ?? mes;
 
   if (isPending) return null;
@@ -53,6 +54,7 @@ export function SalvarNoHistorico({
     try {
       const resumoAnterior = await salvarFatura(enviado, mesEscolhido);
       setEstado('salvo');
+      setConfirmacao((atual) => atual + 1);
       onSalvo(enviado);
       // O mês já está salvo: a IA pode falhar à vontade, o botão "Gerar resumo" aparece no lugar.
       resumo.aoSalvar(mesEscolhido, resumoAnterior);
@@ -103,8 +105,8 @@ export function SalvarNoHistorico({
             <Typography variant="body2" sx={{ flex: 1 }}>
               Ao salvar, enviamos as transações (descrição, valor, data e categoria) ao
               seu histórico privado. O arquivo original da fatura nunca é enviado. Também
-              escrevemos um resumo do mês com IA, a partir de totais por categoria, sem lojas
-              nem nomes.
+              escrevemos um resumo do mês com IA, a partir de totais por categoria, sem
+              lojas nem nomes.
             </Typography>
             <Button
               id={ID_BOTAO_SALVAR}
@@ -129,7 +131,32 @@ export function SalvarNoHistorico({
             </Typography>
           )}
           {estado === 'salvo' && !pendente && (
-            <Alert severity="success">
+            <Alert
+              key={confirmacao}
+              severity="success"
+              role="status"
+              className="confirmacao-salvo"
+              icon={
+                <span className="confirmacao-salvo__extrato" aria-hidden="true">
+                  <span className="confirmacao-salvo__linhas" />
+                  <span className="confirmacao-salvo__selo">
+                    <svg viewBox="0 0 24 24" width="22" height="22">
+                      <path
+                        d="m5 12 4 4 10-10"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </span>
+              }
+            >
+              <Typography component="span" sx={{ display: 'block', fontWeight: 700 }}>
+                Salvo no histórico
+              </Typography>
               Salvo em {mesEscolhido}. Salvar de novo o mesmo mês substitui o anterior.
             </Alert>
           )}

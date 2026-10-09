@@ -13,7 +13,12 @@ import { rotuloMesCurto } from '../lib/comparacao';
 import { BANCO_AVULSO, identidadeDoBanco } from '../lib/cores';
 import { formatarBrl, formatarCompetencia } from '../lib/formato';
 import { carregarVisaoAnual, FalhaNoHistorico } from '../lib/historico';
-import { mediaMovel, resumirPeriodo, somarFixasAosMesesAnuais, totaisPorGrupo } from '../lib/visaoAnual';
+import {
+  mediaMovel,
+  resumirPeriodo,
+  somarFixasAosMesesAnuais,
+  totaisPorGrupo,
+} from '../lib/visaoAnual';
 import { visualmenteOculto } from '../theme/a11y';
 import { cores, dinheiro } from '../theme/theme';
 import type { DespesaFixa } from '../lib/despesasFixas';
@@ -28,8 +33,30 @@ type Estado =
  * Últimos 12 meses salvos: barras com média móvel de 3 meses, total e média do período, e a
  * comparação por banco e por pessoa. As despesas fixas entram como na comparação por mês.
  */
-export function VisaoAnual({ fixas, incluirFixas }: { fixas: DespesaFixa[]; incluirFixas: boolean }) {
+export function VisaoAnual({
+  fixas,
+  incluirFixas,
+  onAbrirMes,
+}: {
+  fixas: DespesaFixa[];
+  incluirFixas: boolean;
+  onAbrirMes: (competencia: string, origem?: HTMLElement) => Promise<void>;
+}) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
+  const [abrindo, setAbrindo] = useState<string | null>(null);
+  const [erroAbrir, setErroAbrir] = useState('');
+
+  async function abrir(competencia: string, origem: HTMLElement) {
+    if (abrindo) return;
+    setAbrindo(competencia);
+    setErroAbrir('');
+    try {
+      await onAbrirMes(competencia, origem);
+    } catch {
+      setErroAbrir('Não foi possível abrir esse mês agora. Tente de novo.');
+      setAbrindo(null);
+    }
+  }
 
   useEffect(() => {
     let ativo = true;
@@ -41,7 +68,9 @@ export function VisaoAnual({ fixas, incluirFixas }: { fixas: DespesaFixa[]; incl
         setEstado({
           tipo: 'erro',
           mensagem:
-            motivo === 'rede' ? 'Sem conexão. Tente de novo.' : 'Não foi possível carregar a visão anual agora.',
+            motivo === 'rede'
+              ? 'Sem conexão. Tente de novo.'
+              : 'Não foi possível carregar a visão anual agora.',
         });
       });
     return () => {
@@ -51,16 +80,11 @@ export function VisaoAnual({ fixas, incluirFixas }: { fixas: DespesaFixa[]; incl
 
   const salvos = estado.tipo === 'pronto' ? estado.meses : null;
   const meses = useMemo(
-    () => (salvos ? (incluirFixas ? somarFixasAosMesesAnuais(salvos, fixas) : salvos) : []),
+    () =>
+      salvos ? (incluirFixas ? somarFixasAosMesesAnuais(salvos, fixas) : salvos) : [],
     [salvos, fixas, incluirFixas]
   );
-  const medias = useMemo(
-    () =>
-      mediaMovel(
-        meses.map((m) => m.total)
-      ),
-    [meses]
-  );
+  const medias = useMemo(() => mediaMovel(meses.map((m) => m.total)), [meses]);
   const resumo = useMemo(() => resumirPeriodo(meses), [meses]);
   const porBanco = useMemo(() => totaisPorGrupo(meses, 'porBanco'), [meses]);
   const porPessoa = useMemo(() => totaisPorGrupo(meses, 'porPessoa'), [meses]);
@@ -73,8 +97,11 @@ export function VisaoAnual({ fixas, incluirFixas }: { fixas: DespesaFixa[]; incl
 
   return (
     <Stack spacing={3}>
+      {erroAbrir && <Alert severity="error">{erroAbrir}</Alert>}
       <Paper sx={{ p: { xs: 2, sm: 3 } }}>
-        <Typography sx={{ fontWeight: 650, fontSize: 17 }}>Últimos {meses.length} meses salvos</Typography>
+        <Typography sx={{ fontWeight: 650, fontSize: 17 }}>
+          Últimos {meses.length} meses salvos
+        </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {periodo}
         </Typography>
@@ -84,16 +111,56 @@ export function VisaoAnual({ fixas, incluirFixas }: { fixas: DespesaFixa[]; incl
           <Destaque rotulo="Média por mês" valor={resumo.mediaMensal} />
         </Box>
 
-        <GraficoMeses meses={meses} mediaMovel={medias} />
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 1.5, alignItems: 'center' }}>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-            <Box aria-hidden sx={{ width: 12, height: 12, borderRadius: '3px', bgcolor: cores.marcaSuave }} />
-            Gasto do mês
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+        <GraficoMeses
+          meses={meses}
+          mediaMovel={medias}
+          desabilitado={abrindo !== null}
+          onAbrirMes={(mes, origem) => void abrir(mes, origem)}
+          legenda={
+            abrindo
+              ? `Abrindo ${nomeDoMes(abrindo)}…`
+              : 'Toque ou clique em uma barra para abrir o relatório do mês.'
+          }
+        />
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 2,
+            mt: 1.5,
+            alignItems: 'center',
+          }}
+        >
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+          >
             <Box
               aria-hidden
-              sx={{ width: 10, height: 10, borderRadius: '50%', border: `2px solid ${cores.tinta}`, bgcolor: 'background.paper' }}
+              sx={{
+                width: 12,
+                height: 12,
+                borderRadius: '3px',
+                bgcolor: cores.marcaSuave,
+              }}
+            />
+            Gasto do mês
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+          >
+            <Box
+              aria-hidden
+              sx={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                border: `2px solid ${cores.tinta}`,
+                bgcolor: 'background.paper',
+              }}
             />
             Média móvel de 3 meses (aparece a partir do 3º mês)
           </Typography>
@@ -132,7 +199,9 @@ function Destaque({ rotulo, valor }: { rotulo: string; valor: number }) {
       <Typography variant="body2" color="text.secondary">
         {rotulo}
       </Typography>
-      <Typography sx={{ ...dinheiro, fontSize: { xs: 22, sm: 26 } }}>{formatarBrl(valor)}</Typography>
+      <Typography sx={{ ...dinheiro, fontSize: { xs: 22, sm: 26 } }}>
+        {formatarBrl(valor)}
+      </Typography>
     </Box>
   );
 }
@@ -191,7 +260,14 @@ function ComparacaoPorGrupo({
       <Divider />
       <Stack divider={<Divider />}>
         {grupos.map((g) => (
-          <LinhaDoGrupo key={g.nome} grupo={g} meses={meses} total={total} rotulo={rotulo(g.nome)} cor={cor(g.nome)} />
+          <LinhaDoGrupo
+            key={g.nome}
+            grupo={g}
+            meses={meses}
+            total={total}
+            rotulo={rotulo(g.nome)}
+            cor={cor(g.nome)}
+          />
         ))}
       </Stack>
     </Paper>
@@ -225,12 +301,22 @@ function LinhaDoGrupo({
           {formatarBrl(grupo.total)}
         </Typography>
       </Box>
-      <Box aria-hidden sx={{ display: 'flex', alignItems: 'flex-end', height: 36, mt: 1.25 }}>
+      <Box
+        aria-hidden
+        sx={{ display: 'flex', alignItems: 'flex-end', height: 36, mt: 1.25 }}
+      >
         {grupo.porMes.map((v, i) => (
           <Box
             key={meses[i].competencia}
             title={`${nomeDoMes(meses[i].competencia)}: ${formatarBrl(v)}`}
-            sx={{ flex: 1, minWidth: 0, px: { xs: 0.25, sm: 0.5 }, display: 'flex', alignItems: 'flex-end', height: '100%' }}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              px: { xs: 0.25, sm: 0.5 },
+              display: 'flex',
+              alignItems: 'flex-end',
+              height: '100%',
+            }}
           >
             <Box
               sx={{

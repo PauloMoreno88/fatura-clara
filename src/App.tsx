@@ -5,11 +5,15 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { DialogoSairSemSalvar } from './components/DialogoSairSemSalvar';
 import { Layout } from './components/Layout';
 import { LayoutSistema } from './components/LayoutSistema';
+import { TransicaoDoMes } from './components/TransicaoDoMes';
+import type { AberturaDoMes } from './components/TransicaoDoMes';
 import { useSession } from './lib/authCliente';
 import { gerarRelatorio, FalhaNaGeracao } from './lib/gerarRelatorio';
 import { useTurnstile } from './lib/turnstile';
 import { TelaErro } from './pages/TelaErro';
 import { TelaComparacao } from './pages/TelaComparacao';
+import { prepararComparacao } from './lib/prepararComparacao';
+import type { EstadoComparacao } from './lib/prepararComparacao';
 import { TelaDespesasFixas } from './pages/TelaDespesasFixas';
 import { TelaHistorico } from './pages/TelaHistorico';
 import { TelaPainel } from './pages/TelaPainel';
@@ -21,8 +25,9 @@ import type { Relatorio } from './types';
 import type { DestinoDoSistema } from './components/LayoutSistema';
 import type { TipoErro } from './pages/TelaErro';
 
+const carregarTelaRelatorio = () => import('./pages/TelaRelatorio');
 const TelaRelatorio = lazy(() =>
-  import('./pages/TelaRelatorio').then((m) => ({ default: m.TelaRelatorio }))
+  carregarTelaRelatorio().then((m) => ({ default: m.TelaRelatorio }))
 );
 const TelaDebugExtracao = lazy(() =>
   import('./pages/TelaDebugExtracao').then((m) => ({ default: m.TelaDebugExtracao }))
@@ -71,6 +76,37 @@ export default function App() {
   const [arquivosNaoReconhecidos, setArquivosNaoReconhecidos] = useState<string[]>([]);
   // Gastos que ficaram em "Outros" porque a IA falhou ao categorizá-los.
   const [semCategoria, setSemCategoria] = useState<string[]>([]);
+  const [abertura, setAbertura] = useState<AberturaDoMes | null>(null);
+  const [comparacaoInicial, setComparacaoInicial] = useState<EstadoComparacao>();
+  const aberturaEmCurso = useRef(false);
+  const concluirCobertura = useRef<(() => void) | null>(null);
+  const focarDestino = useRef(false);
+  const aoCobrir = useCallback(() => {
+    setAbertura((atual) => atual && { ...atual, fase: 'aguardando' });
+    concluirCobertura.current?.();
+    concluirCobertura.current = null;
+  }, []);
+  const aoMontarRelatorio = useCallback(() => {
+    setAbertura((atual) => atual && { ...atual, fase: 'revelando' });
+  }, []);
+  const aoTerminarAbertura = useCallback(() => {
+    focarDestino.current = true;
+    setAbertura(null);
+    aberturaEmCurso.current = false;
+  }, []);
+
+  useEffect(() => {
+    if (abertura || !focarDestino.current) return;
+    const quadro = requestAnimationFrame(() => {
+      focarDestino.current = false;
+      const titulo = document.querySelector<HTMLElement>('[data-tela-aberta] h1');
+      if (titulo) {
+        titulo.tabIndex = -1;
+        titulo.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(quadro);
+  }, [abertura]);
 
   const { containerRef, obterToken } = useTurnstile();
 
@@ -78,7 +114,10 @@ export default function App() {
   // (barra lateral, voltar, nova fatura) pede confirmação antes.
   const [alteracoesPendentes, setAlteracoesPendentes] = useState(false);
   const [saidaAConfirmar, setSaidaAConfirmar] = useState<(() => void) | null>(null);
-  const aoMudarPendencia = useCallback((pendente: boolean) => setAlteracoesPendentes(pendente), []);
+  const aoMudarPendencia = useCallback(
+    (pendente: boolean) => setAlteracoesPendentes(pendente),
+    []
+  );
 
   function protegerSaida(acao: () => void) {
     if (etapa === 'relatorio' && alteracoesPendentes) setSaidaAConfirmar(() => acao);
@@ -87,16 +126,19 @@ export default function App() {
 
   // Ao sair da conta, telas que só existem para quem está logado voltam ao início.
   useEffect(() => {
-    if (!verificandoSessao && !logado && ETAPAS_LOGADAS.includes(etapa)) setEtapa('inicial');
+    if (!verificandoSessao && !logado && ETAPAS_LOGADAS.includes(etapa))
+      setEtapa('inicial');
   }, [verificandoSessao, logado, etapa]);
 
   function falhar(tipo: TipoErro) {
+    cancelarAbertura();
     setTipoErro(tipo);
     setEtapa('erro');
   }
 
   function recomecar() {
     execucao.current++;
+    cancelarAbertura();
     setConcluido(false);
     setRelatorio(null);
     setAnalises([]);
@@ -108,18 +150,121 @@ export default function App() {
 
   /** Navegação da barra lateral: descarta qualquer processamento em andamento. */
   function navegar(destino: DestinoDoSistema) {
+    if (destino === 'comparacao') {
+      void abrirComparacao();
+      return;
+    }
     if (destino === 'painel') {
       recomecar();
       return;
     }
     execucao.current++;
+    cancelarAbertura();
     setConcluido(false);
     setEtapa(destino);
   }
 
+  function cancelarAbertura() {
+    concluirCobertura.current?.();
+    concluirCobertura.current = null;
+    aberturaEmCurso.current = false;
+    focarDestino.current = false;
+    setAbertura(null);
+  }
+
+  function cobrirTela(
+    tipo: NonNullable<AberturaDoMes['tipo']>,
+    competencia = '',
+    origem?: HTMLElement
+  ) {
+    aberturaEmCurso.current = true;
+    const retangulo = origem?.getBoundingClientRect();
+    const x = retangulo ? retangulo.left + retangulo.width / 2 : window.innerWidth / 2;
+    const y = retangulo ? retangulo.top + retangulo.height / 2 : window.innerHeight / 2;
+    const raio = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+    const coberto = new Promise<void>((resolve) => {
+      concluirCobertura.current = resolve;
+    });
+    setAbertura({
+      tipo,
+      competencia,
+      x,
+      y,
+      raio,
+      fase: 'cobrindo',
+      movimentoReduzido: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
+    return coberto;
+  }
+
+  async function abrirComparacao() {
+    if (aberturaEmCurso.current || etapa === 'comparacao') return;
+    const minhaExecucao = ++execucao.current;
+    setConcluido(false);
+    const coberto = cobrirTela('comparacao');
+    const dados = prepararComparacao().then((resultado) => {
+      if (
+        minhaExecucao === execucao.current &&
+        resultado.tipo === 'pronto' &&
+        resultado.meses.length >= 2
+      ) {
+        const meses: [string, string] = [
+          resultado.meses.at(-2)!.competencia,
+          resultado.meses.at(-1)!.competencia,
+        ];
+        setAbertura((atual) => atual && { ...atual, meses });
+      }
+      return resultado;
+    });
+    const [inicial] = await Promise.all([dados, coberto]);
+    if (minhaExecucao !== execucao.current) return;
+    setComparacaoInicial(inicial);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setEtapa('comparacao');
+  }
+
+  async function revelarAnalise() {
+    if (aberturaEmCurso.current || !relatorio) return;
+    const minhaExecucao = execucao.current;
+    const origem = document.querySelector<HTMLElement>('[data-extrato-processando]');
+    const coberto = cobrirTela(
+      'analise',
+      relatorio.competencia ?? '',
+      origem ?? undefined
+    );
+    try {
+      await Promise.all([coberto, carregarTelaRelatorio()]);
+      if (minhaExecucao !== execucao.current) return;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setEtapa('relatorio');
+    } catch {
+      if (minhaExecucao !== execucao.current) return;
+      falhar('inesperado');
+    }
+  }
+
   /** Abre um mês salvo no histórico como se fosse um relatório recém-gerado. */
-  async function abrirDoHistorico(competencia: string) {
-    const salvo = await carregarFatura(competencia);
+  async function abrirDoHistorico(competencia: string, origem?: HTMLElement) {
+    if (aberturaEmCurso.current) return;
+    const minhaExecucao = ++execucao.current;
+    const coberto = cobrirTela('mes', competencia, origem);
+    let salvo: Relatorio;
+    try {
+      [salvo] = await Promise.all([
+        carregarFatura(competencia),
+        carregarTelaRelatorio(),
+        coberto,
+      ]);
+    } catch (erro) {
+      if (minhaExecucao !== execucao.current) return;
+      cancelarAbertura();
+      throw erro;
+    }
+    if (minhaExecucao !== execucao.current) return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
     setRelatorio(salvo);
     setAnalises([]);
     setArquivosNaoReconhecidos([]);
@@ -129,13 +274,15 @@ export default function App() {
 
   async function processar(arquivos: File[]) {
     const minhaExecucao = ++execucao.current;
+    cancelarAbertura();
     setEtapaDoProcessamento(0);
     setConcluido(false);
     setEtapa('processando');
 
     try {
       const resultado = await gerarRelatorio(arquivos, {
-        aoAvancarEtapa: (e) => minhaExecucao === execucao.current && setEtapaDoProcessamento(e),
+        aoAvancarEtapa: (e) =>
+          minhaExecucao === execucao.current && setEtapaDoProcessamento(e),
         obterToken,
       });
       if (minhaExecucao !== execucao.current) return;
@@ -143,6 +290,8 @@ export default function App() {
       setAnalises(resultado.analises);
       setArquivosNaoReconhecidos(resultado.arquivosNaoReconhecidos);
       setSemCategoria(resultado.idsSemCategoria);
+      // A importação começa enquanto o progresso termina, evitando uma tela vazia na revelação.
+      void carregarTelaRelatorio().catch(() => undefined);
       // Não abre o relatório já: a tela de processamento termina a animação e avisa.
       setConcluido(true);
     } catch (erro) {
@@ -178,7 +327,7 @@ export default function App() {
         <TelaProcessando
           etapaAtual={etapaDoProcessamento}
           concluido={concluido}
-          onTerminou={() => setEtapa('relatorio')}
+          onTerminou={() => void revelarAnalise()}
         />
       )}
 
@@ -190,26 +339,32 @@ export default function App() {
 
       {etapa === 'relatorio' && relatorio && (
         <Suspense fallback={<CarregandoTela />}>
-          <TelaRelatorio
-            relatorio={relatorio}
-            arquivosNaoReconhecidos={arquivosNaoReconhecidos}
-            semCategoria={semCategoria}
-            onRecomecar={() => protegerSaida(recomecar)}
-            rotuloVoltar={logado ? 'Voltar ao painel' : 'Voltar ao início'}
-            onAlteracoesPendentes={aoMudarPendencia}
-            onAnalisarArquivos={(arquivos) => gerarRelatorio(arquivos, { obterToken })}
-          />
+          <RelatorioPronto onPronto={aoMontarRelatorio}>
+            <TelaRelatorio
+              relatorio={relatorio}
+              arquivosNaoReconhecidos={arquivosNaoReconhecidos}
+              semCategoria={semCategoria}
+              onRecomecar={() => protegerSaida(recomecar)}
+              rotuloVoltar={logado ? 'Voltar ao painel' : 'Voltar ao início'}
+              onAlteracoesPendentes={aoMudarPendencia}
+              onAnalisarArquivos={(arquivos) => gerarRelatorio(arquivos, { obterToken })}
+            />
+          </RelatorioPronto>
         </Suspense>
       )}
 
       {etapa === 'historico' && (
         <TelaHistorico
           onAbrir={abrirDoHistorico}
-          onComparar={() => setEtapa('comparacao')}
+          onComparar={() => void abrirComparacao()}
         />
       )}
 
-      {etapa === 'comparacao' && <TelaComparacao />}
+      {etapa === 'comparacao' && (
+        <RelatorioPronto onPronto={aoMontarRelatorio}>
+          <TelaComparacao inicial={comparacaoInicial} onAbrirMes={abrirDoHistorico} />
+        </RelatorioPronto>
+      )}
 
       {etapa === 'fixas' && <TelaDespesasFixas />}
 
@@ -236,7 +391,7 @@ export default function App() {
     </>
   );
 
-  return logado ? (
+  const layout = logado ? (
     <LayoutSistema
       ativo={destinoAtivo(etapa)}
       onNavegar={(destino) => protegerSaida(() => navegar(destino))}
@@ -246,6 +401,33 @@ export default function App() {
     </LayoutSistema>
   ) : (
     <Layout onIrParaInicio={() => protegerSaida(recomecar)}>{conteudo}</Layout>
+  );
+  return (
+    <>
+      <Box inert={abertura !== null}>{layout}</Box>
+      {abertura && (
+        <TransicaoDoMes
+          abertura={abertura}
+          onCobriu={aoCobrir}
+          onTerminou={aoTerminarAbertura}
+        />
+      )}
+    </>
+  );
+}
+
+function RelatorioPronto({
+  children,
+  onPronto,
+}: {
+  children: React.ReactNode;
+  onPronto: () => void;
+}) {
+  useEffect(onPronto, [onPronto]);
+  return (
+    <Box data-tela-aberta sx={{ width: '100%', minWidth: 0 }}>
+      {children}
+    </Box>
   );
 }
 

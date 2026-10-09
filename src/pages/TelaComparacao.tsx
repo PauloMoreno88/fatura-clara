@@ -22,16 +22,12 @@ import { CORES_CATEGORIA } from '../lib/cores';
 import { formatarBrl, formatarCompetencia, formatarPorcentagem } from '../lib/formato';
 import { fixasDoMes, somarFixasAosMeses } from '../lib/despesasFixas';
 import { listarDespesasFixas } from '../lib/despesasFixasApi';
-import { carregarComparacao, FalhaNoHistorico } from '../lib/historico';
+import { prepararComparacao } from '../lib/prepararComparacao';
+import type { EstadoComparacao } from '../lib/prepararComparacao';
 import { MIN_MESES_VISAO_ANUAL } from '../lib/visaoAnual';
 import { cores, dinheiro } from '../theme/theme';
 import type { DespesaFixa } from '../lib/despesasFixas';
 import type { MesAgregado, MudancaCategoria } from '../lib/comparacao';
-
-type Estado =
-  | { tipo: 'carregando' }
-  | { tipo: 'pronto'; meses: MesAgregado[] }
-  | { tipo: 'erro'; mensagem: string };
 
 const COR_SUBIU = '#B42318';
 const SEM_MESES: MesAgregado[] = [];
@@ -45,10 +41,22 @@ function formatarDelta(delta: number): string {
   return `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${formatarBrl(Math.abs(delta))}`;
 }
 
-export function TelaComparacao() {
-  const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
-  const [de, setDe] = useState('');
-  const [para, setPara] = useState('');
+export function TelaComparacao({
+  inicial,
+  onAbrirMes,
+}: {
+  inicial?: EstadoComparacao;
+  onAbrirMes: (competencia: string, origem?: HTMLElement) => Promise<void>;
+}) {
+  const [estado, setEstado] = useState<EstadoComparacao>(
+    inicial ?? { tipo: 'carregando' }
+  );
+  const [de, setDe] = useState(
+    inicial?.tipo === 'pronto' ? (inicial.meses.at(-2)?.competencia ?? '') : ''
+  );
+  const [para, setPara] = useState(
+    inicial?.tipo === 'pronto' ? (inicial.meses.at(-1)?.competencia ?? '') : ''
+  );
   const [fixas, setFixas] = useState<DespesaFixa[]>([]);
   const [incluirFixas, setIncluirFixas] = useState(true);
   const [modo, setModo] = useState<'mensal' | 'anual'>('mensal');
@@ -59,33 +67,22 @@ export function TelaComparacao() {
     listarDespesasFixas()
       .then((lista) => ativo && setFixas(lista))
       .catch(() => undefined);
-    carregarComparacao()
-      .then((meses) => {
+    if (!inicial)
+      prepararComparacao().then((resultado) => {
         if (!ativo) return;
-        setEstado({ tipo: 'pronto', meses });
+        setEstado(resultado);
+        if (resultado.tipo !== 'pronto') return;
+        const meses = resultado.meses;
         // Por padrão, compara os dois meses mais recentes.
         if (meses.length >= 2) {
           setDe(meses[meses.length - 2].competencia);
           setPara(meses[meses.length - 1].competencia);
         }
-      })
-      .catch((erro) => {
-        if (!ativo) return;
-        const motivo = erro instanceof FalhaNoHistorico ? erro.motivo : 'indisponivel';
-        setEstado({
-          tipo: 'erro',
-          mensagem:
-            motivo === 'nao-autenticado'
-              ? 'Entre com o Google para comparar seus meses.'
-              : motivo === 'rede'
-                ? 'Sem conexão. Tente de novo.'
-                : 'Não foi possível carregar a comparação agora.',
-        });
       });
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [inicial]);
 
   const mesesSalvos = estado.tipo === 'pronto' ? estado.meses : SEM_MESES;
   const mesesExibidos = useMemo(
@@ -98,7 +95,6 @@ export function TelaComparacao() {
 
   return (
     <AreaDaTela titulo="Comparar meses">
-
       {estado.tipo === 'pronto' && estado.meses.length >= 2 && (
         <ToggleButtonGroup
           exclusive
@@ -111,7 +107,13 @@ export function TelaComparacao() {
         >
           <ToggleButton value="mensal">Entre dois meses</ToggleButton>
           {/* O span deixa o tooltip aparecer mesmo com o botão desativado. */}
-          <Tooltip title={anualLiberada ? '' : 'A visão anual fica disponível com pelo menos 3 meses salvos'}>
+          <Tooltip
+            title={
+              anualLiberada
+                ? ''
+                : 'A visão anual fica disponível com pelo menos 3 meses salvos'
+            }
+          >
             <span>
               <ToggleButton
                 value="anual"
@@ -128,7 +130,12 @@ export function TelaComparacao() {
       {estado.tipo === 'pronto' && estado.meses.length >= 2 && fixasEmUso && (
         <FormControlLabel
           sx={{ mb: 2 }}
-          control={<Switch checked={incluirFixas} onChange={(e) => setIncluirFixas(e.target.checked)} />}
+          control={
+            <Switch
+              checked={incluirFixas}
+              onChange={(e) => setIncluirFixas(e.target.checked)}
+            />
+          }
           label="Incluir despesas fixas nos totais"
         />
       )}
@@ -142,20 +149,22 @@ export function TelaComparacao() {
             {estado.meses.length === 0 ? 'Nenhum mês salvo ainda' : 'Falta mais um mês'}
           </Typography>
           <Typography color="text.secondary">
-            Para comparar, salve pelo menos dois meses. Gere o relatório de outra fatura e use{' '}
-            <strong>Salvar no histórico</strong>.
+            Para comparar, salve pelo menos dois meses. Gere o relatório de outra fatura e
+            use <strong>Salvar no histórico</strong>.
           </Typography>
         </Paper>
       )}
 
       {estado.tipo === 'pronto' && anualLiberada && modo === 'anual' && (
-        <VisaoAnual fixas={fixas} incluirFixas={incluirFixas} />
+        <VisaoAnual fixas={fixas} incluirFixas={incluirFixas} onAbrirMes={onAbrirMes} />
       )}
 
       {estado.tipo === 'pronto' && estado.meses.length >= 2 && modo === 'mensal' && (
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, sm: 3 } }}>
-            <Typography sx={{ fontWeight: 650, fontSize: 17, mb: 2 }}>Gasto total por mês</Typography>
+            <Typography sx={{ fontWeight: 650, fontSize: 17, mb: 2 }}>
+              Gasto total por mês
+            </Typography>
             <GraficoMeses
               meses={mesesExibidos}
               destacados={[de, para]}
@@ -163,7 +172,13 @@ export function TelaComparacao() {
             />
           </Paper>
 
-          <MudancasEntreMeses meses={mesesExibidos} de={de} para={para} onDe={setDe} onPara={setPara} />
+          <MudancasEntreMeses
+            meses={mesesExibidos}
+            de={de}
+            para={para}
+            onDe={setDe}
+            onPara={setPara}
+          />
         </Stack>
       )}
     </AreaDaTela>
@@ -189,7 +204,9 @@ function MudancasEntreMeses({
     return a && b ? compararMeses(a, b) : null;
   }, [meses, de, para]);
 
-  const maiorMudanca = variacao ? Math.max(...variacao.categorias.map((c) => Math.abs(c.delta)), 1) : 1;
+  const maiorMudanca = variacao
+    ? Math.max(...variacao.categorias.map((c) => Math.abs(c.delta)), 1)
+    : 1;
 
   const seletor = (rotulo: string, valor: string, aoMudar: (c: string) => void) => (
     <TextField
@@ -226,12 +243,25 @@ function MudancasEntreMeses({
         {variacao && de !== para && (
           <Typography sx={{ mt: 2.5, fontSize: 18, lineHeight: 1.45 }}>
             Em {nomeDoMes(variacao.para.competencia)} você gastou{' '}
-            <Box component="strong" sx={{ ...dinheiro, color: variacao.delta > 0 ? COR_SUBIU : 'secondary.main' }}>
+            <Box
+              component="strong"
+              sx={{
+                ...dinheiro,
+                color: variacao.delta > 0 ? COR_SUBIU : 'secondary.main',
+              }}
+            >
               {formatarBrl(Math.abs(variacao.delta))}
             </Box>{' '}
-            {variacao.delta > 0 ? 'a mais' : variacao.delta < 0 ? 'a menos' : 'o mesmo valor'} do que em{' '}
-            {nomeDoMes(variacao.de.competencia)}
-            {variacao.fracao !== null && variacao.delta !== 0 && ` (${formatarPorcentagem(Math.abs(variacao.fracao))})`}.
+            {variacao.delta > 0
+              ? 'a mais'
+              : variacao.delta < 0
+                ? 'a menos'
+                : 'o mesmo valor'}{' '}
+            do que em {nomeDoMes(variacao.de.competencia)}
+            {variacao.fracao !== null &&
+              variacao.delta !== 0 &&
+              ` (${formatarPorcentagem(Math.abs(variacao.fracao))})`}
+            .
           </Typography>
         )}
       </Box>
@@ -258,21 +288,61 @@ function LinhaMudanca({ mudanca, maior }: { mudanca: MudancaCategoria; maior: nu
   return (
     <Box sx={{ px: { xs: 2, sm: 3 }, py: 1.75 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-        <Box sx={{ width: 5, height: 22, borderRadius: '2px', bgcolor: CORES_CATEGORIA[mudanca.categoria], flexShrink: 0 }} />
-        <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>{mudanca.categoria}</Typography>
-        <Typography sx={{ ...dinheiro, fontSize: 13, fontWeight: 400, color: 'text.secondary' }}>
+        <Box
+          sx={{
+            width: 5,
+            height: 22,
+            borderRadius: '2px',
+            bgcolor: CORES_CATEGORIA[mudanca.categoria],
+            flexShrink: 0,
+          }}
+        />
+        <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
+          {mudanca.categoria}
+        </Typography>
+        <Typography
+          sx={{ ...dinheiro, fontSize: 13, fontWeight: 400, color: 'text.secondary' }}
+        >
           {formatarBrl(mudanca.de)} → {formatarBrl(mudanca.para)}
         </Typography>
-        <Typography sx={{ ...dinheiro, fontSize: 14, color: cor, minWidth: 112, textAlign: 'right', ml: 'auto' }}>
+        <Typography
+          sx={{
+            ...dinheiro,
+            fontSize: 14,
+            color: cor,
+            minWidth: 112,
+            textAlign: 'right',
+            ml: 'auto',
+          }}
+        >
           {formatarDelta(mudanca.delta)}
         </Typography>
       </Box>
-      <Box aria-hidden sx={{ mt: 1, ml: '17px', height: 6, bgcolor: cores.linhaSuave, borderRadius: '3px' }}>
-        <Box sx={{ width: largura, height: '100%', bgcolor: cor, borderRadius: '3px', opacity: 0.85 }} />
+      <Box
+        aria-hidden
+        sx={{
+          mt: 1,
+          ml: '17px',
+          height: 6,
+          bgcolor: cores.linhaSuave,
+          borderRadius: '3px',
+        }}
+      >
+        <Box
+          sx={{
+            width: largura,
+            height: '100%',
+            bgcolor: cor,
+            borderRadius: '3px',
+            opacity: 0.85,
+          }}
+        />
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ ml: '17px' }}>
         {subiu ? 'Subiu' : 'Caiu'}
-        {mudanca.fracao !== null ? ` ${formatarPorcentagem(Math.abs(mudanca.fracao))}` : ' (categoria nova neste mês)'}
+        {mudanca.fracao !== null
+          ? ` ${formatarPorcentagem(Math.abs(mudanca.fracao))}`
+          : ' (categoria nova neste mês)'}
       </Typography>
     </Box>
   );

@@ -24,7 +24,12 @@ import type { Variacao } from '../lib/comparacao';
 import { CORES_CATEGORIA } from '../lib/cores';
 import { somarFixasAosMeses, totalDasFixas } from '../lib/despesasFixas';
 import { listarDespesasFixas } from '../lib/despesasFixasApi';
-import { formatarBrl, formatarCompetencia, formatarPorcentagem, inicialMaiuscula } from '../lib/formato';
+import {
+  formatarBrl,
+  formatarCompetencia,
+  formatarPorcentagem,
+  inicialMaiuscula,
+} from '../lib/formato';
 import { carregarComparacao } from '../lib/historico';
 import { useNumeroAnimado } from '../lib/useNumeroAnimado';
 import { visualmenteOculto } from '../theme/a11y';
@@ -74,7 +79,7 @@ export function TelaPainel({
 }: {
   onArquivosEscolhidos: (arquivos: File[]) => void;
   /** Carrega o mês salvo e abre o relatório. */
-  onAbrirMes: (competencia: string) => Promise<void>;
+  onAbrirMes: (competencia: string, origem?: HTMLElement) => Promise<void>;
   onNavegar: (destino: DestinoDoSistema) => void;
 }) {
   const { data: sessao } = useSession();
@@ -85,7 +90,10 @@ export function TelaPainel({
   useEffect(() => {
     let ativo = true;
     // As despesas fixas são um extra: se falharem, o painel segue só com as faturas.
-    Promise.all([carregarComparacao(), listarDespesasFixas().catch(() => [] as DespesaFixa[])])
+    Promise.all([
+      carregarComparacao(),
+      listarDespesasFixas().catch(() => [] as DespesaFixa[]),
+    ])
       .then(([meses, fixas]) => ativo && setDados({ tipo: 'pronto', meses, fixas }))
       .catch(() => ativo && setDados({ tipo: 'erro' }));
     return () => {
@@ -102,11 +110,11 @@ export function TelaPainel({
   const variacao = ultimo && anterior ? compararMeses(anterior, ultimo) : null;
   const fixasAtivas = fixas.filter((f) => f.fimMes === null);
 
-  async function abrir(competencia: string) {
+  async function abrir(competencia: string, origem: HTMLElement) {
     setAbrindo(competencia);
     setErroAbrir(false);
     try {
-      await onAbrirMes(competencia);
+      await onAbrirMes(competencia, origem);
     } catch {
       setErroAbrir(true);
       setAbrindo(null);
@@ -116,8 +124,16 @@ export function TelaPainel({
   const primeiroNome = sessao?.user.name.split(' ')[0] ?? '';
 
   const passos: Passo[] = [
-    { feito: meses.length > 0, titulo: 'Analise uma fatura', texto: 'Envie o PDF ou CSV na caixa acima. O arquivo é lido no seu navegador.' },
-    { feito: meses.length > 0, titulo: 'Salve o relatório no histórico', texto: 'Na tela do relatório, use "Salvar no histórico".' },
+    {
+      feito: meses.length > 0,
+      titulo: 'Analise uma fatura',
+      texto: 'Envie o PDF ou CSV na caixa acima. O arquivo é lido no seu navegador.',
+    },
+    {
+      feito: meses.length > 0,
+      titulo: 'Salve o relatório no histórico',
+      texto: 'Na tela do relatório, use "Salvar no histórico".',
+    },
     {
       feito: meses.length >= 2,
       titulo: 'Salve um segundo mês',
@@ -134,11 +150,17 @@ export function TelaPainel({
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 4 }, width: '100%' }}>
-      <Typography variant="h1" component="h1" sx={{ fontSize: { xs: 26, md: 30 }, mb: 0.5 }}>
+      <Typography
+        variant="h1"
+        component="h1"
+        sx={{ fontSize: { xs: 26, md: 30 }, mb: 0.5 }}
+      >
         {primeiroNome ? `Olá, ${primeiroNome}` : 'Painel'}
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 2.5 }}>
-        {ultimo ? `Seu último mês salvo é ${nomeDoMes(ultimo.competencia)}.` : 'Envie uma fatura para começar o seu histórico.'}
+        {ultimo
+          ? `Seu último mês salvo é ${nomeDoMes(ultimo.competencia)}.`
+          : 'Envie uma fatura para começar o seu histórico.'}
       </Typography>
 
       <Box sx={{ mb: 3 }}>
@@ -147,7 +169,8 @@ export function TelaPainel({
 
       {dados.tipo === 'erro' && (
         <Alert severity="warning" sx={{ mb: 3 }}>
-          Não foi possível carregar o seu histórico agora. Você ainda pode analisar uma nova fatura.
+          Não foi possível carregar o seu histórico agora. Você ainda pode analisar uma
+          nova fatura.
         </Alert>
       )}
       {erroAbrir && (
@@ -182,7 +205,9 @@ export function TelaPainel({
             ultimo={ultimo}
             anterior={anterior}
             variacao={variacao}
-            onComparar={mesesComFixas.length >= 2 ? () => onNavegar('comparacao') : undefined}
+            onComparar={
+              mesesComFixas.length >= 2 ? () => onNavegar('comparacao') : undefined
+            }
           />
 
           <Grid container spacing={3} sx={{ alignItems: 'flex-start' }}>
@@ -192,14 +217,19 @@ export function TelaPainel({
                 ultimo={ultimo}
                 temFixas={fixas.length > 0}
                 abrindo={abrindo}
-                onAbrir={(c) => void abrir(c)}
+                onAbrir={(c, origem) => void abrir(c, origem)}
               />
             </Grid>
             <Grid size={{ xs: 12, md: 4 }} sx={{ minWidth: 0 }}>
               <Stack spacing={3}>
                 <ResumoOrcamentoPainel meses={mesesComFixas} ultimo={ultimo} />
-                <CartaoFixas ativas={fixasAtivas} onGerenciar={() => onNavegar('fixas')} />
-                {faltaAlgo && <PrimeirosPassos passos={passos} onNavegar={onNavegar} compacto />}
+                <CartaoFixas
+                  ativas={fixasAtivas}
+                  onGerenciar={() => onNavegar('fixas')}
+                />
+                {faltaAlgo && (
+                  <PrimeirosPassos passos={passos} onNavegar={onNavegar} compacto />
+                )}
               </Stack>
             </Grid>
           </Grid>
@@ -246,11 +276,19 @@ function FechamentoDoMes({
     >
       <Box>
         <Typography sx={{ fontSize: 14, opacity: 0.75 }}>Último mês salvo</Typography>
-        <Typography sx={{ fontSize: 20, fontWeight: 650, letterSpacing: '-0.01em', mt: 0.25 }}>
+        <Typography
+          sx={{ fontSize: 20, fontWeight: 650, letterSpacing: '-0.01em', mt: 0.25 }}
+        >
           {tituloDoMes(ultimo.competencia)}
         </Typography>
         <Typography
-          sx={{ ...dinheiro, fontSize: { xs: '2.3rem', md: '2.9rem' }, letterSpacing: '-0.03em', lineHeight: 1.05, mt: 1.5 }}
+          sx={{
+            ...dinheiro,
+            fontSize: { xs: '2.3rem', md: '2.9rem' },
+            letterSpacing: '-0.03em',
+            lineHeight: 1.05,
+            mt: 1.5,
+          }}
         >
           {formatarBrl(totalAnimado)}
         </Typography>
@@ -271,14 +309,22 @@ function FechamentoDoMes({
                 fontWeight: 600,
               }}
             >
-              {subiu ? <ArrowUpwardIcon sx={{ fontSize: 16 }} /> : <ArrowDownwardIcon sx={{ fontSize: 16 }} />}
+              {subiu ? (
+                <ArrowUpwardIcon sx={{ fontSize: 16 }} />
+              ) : (
+                <ArrowDownwardIcon sx={{ fontSize: 16 }} />
+              )}
               <Box component="span" sx={visualmenteOculto}>
                 {subiu ? 'Subiu' : 'Caiu'}
               </Box>
-              {variacao.fracao !== null && `${formatarPorcentagem(Math.abs(variacao.fracao))}, `}
+              {variacao.fracao !== null &&
+                `${formatarPorcentagem(Math.abs(variacao.fracao))}, `}
               {formatarBrl(Math.abs(variacao.delta))}
             </Box>
-            <Typography variant="caption" sx={{ display: 'block', mt: 0.75, opacity: 0.7 }}>
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', mt: 0.75, opacity: 0.7 }}
+            >
               em relação a {nomeDoMes(anterior.competencia)}
             </Typography>
           </Box>
@@ -304,8 +350,19 @@ function FechamentoDoMes({
       {/* Composição: a mesma ideia do extrato da página inicial, agora com os seus números.
           O contêiner mede a si mesmo: a legenda só vai para duas colunas se couber. */}
       <Box sx={{ containerType: 'inline-size', minWidth: 0 }}>
-        <Typography sx={{ fontSize: 14, opacity: 0.75, mb: 1.25 }}>Onde foi o dinheiro</Typography>
-        <Box aria-hidden sx={{ display: 'flex', height: 14, borderRadius: '7px', overflow: 'hidden', gap: '2px' }}>
+        <Typography sx={{ fontSize: 14, opacity: 0.75, mb: 1.25 }}>
+          Onde foi o dinheiro
+        </Typography>
+        <Box
+          aria-hidden
+          sx={{
+            display: 'flex',
+            height: 14,
+            borderRadius: '7px',
+            overflow: 'hidden',
+            gap: '2px',
+          }}
+        >
           {categorias.map(([categoria, valor], i) => (
             <Box
               key={categoria}
@@ -334,24 +391,50 @@ function FechamentoDoMes({
           }}
         >
           {destaque.map(([categoria, valor]) => (
-            <Box component="li" key={categoria} sx={{ display: 'flex', alignItems: 'baseline', gap: 1.25 }}>
+            <Box
+              component="li"
+              key={categoria}
+              sx={{ display: 'flex', alignItems: 'baseline', gap: 1.25 }}
+            >
               <Box
                 aria-hidden
-                sx={{ width: 10, height: 10, borderRadius: '3px', bgcolor: CORES_CATEGORIA[categoria], flexShrink: 0, alignSelf: 'center' }}
+                sx={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '3px',
+                  bgcolor: CORES_CATEGORIA[categoria],
+                  flexShrink: 0,
+                  alignSelf: 'center',
+                }}
               />
               <Typography sx={{ flex: 1, minWidth: 0, fontSize: 15 }} noWrap>
                 {categoria}
               </Typography>
-              <Typography sx={{ ...dinheiro, fontSize: 14, fontWeight: 500 }}>{formatarBrl(valor)}</Typography>
-              <Typography sx={{ ...dinheiro, fontSize: 12.5, fontWeight: 400, opacity: 0.6, width: '3.2ch', textAlign: 'right' }}>
+              <Typography sx={{ ...dinheiro, fontSize: 14, fontWeight: 500 }}>
+                {formatarBrl(valor)}
+              </Typography>
+              <Typography
+                sx={{
+                  ...dinheiro,
+                  fontSize: 12.5,
+                  fontWeight: 400,
+                  opacity: 0.6,
+                  width: '3.2ch',
+                  textAlign: 'right',
+                }}
+              >
                 {formatarPorcentagem(valor / somaPositiva)}
               </Typography>
             </Box>
           ))}
         </Box>
         {categorias.length > destaque.length && (
-          <Typography variant="caption" sx={{ display: 'block', mt: 1.25, opacity: 0.65 }}>
-            e mais {categorias.length - destaque.length} {categorias.length - destaque.length === 1 ? 'categoria' : 'categorias'}
+          <Typography
+            variant="caption"
+            sx={{ display: 'block', mt: 1.25, opacity: 0.65 }}
+          >
+            e mais {categorias.length - destaque.length}{' '}
+            {categorias.length - destaque.length === 1 ? 'categoria' : 'categorias'}
           </Typography>
         )}
       </Box>
@@ -372,7 +455,7 @@ function Evolucao({
   ultimo: MesAgregado;
   temFixas: boolean;
   abrindo: string | null;
-  onAbrir: (competencia: string) => void;
+  onAbrir: (competencia: string, origem: HTMLElement) => void;
 }) {
   const recentes = [...meses].reverse().slice(0, 6);
 
@@ -380,32 +463,58 @@ function Evolucao({
     <Paper sx={{ overflow: 'hidden' }}>
       <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2.5, pb: 1.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 1 }}>
-          <Typography sx={{ fontWeight: 650, fontSize: 17, flex: 1 }}>Evolução</Typography>
+          <Typography sx={{ fontWeight: 650, fontSize: 17, flex: 1 }}>
+            Evolução
+          </Typography>
           {temFixas && (
             <Typography variant="caption" color="text.secondary">
               Inclui despesas fixas
             </Typography>
           )}
         </Box>
-        <GraficoMeses meses={meses.slice(-6)} destacados={[ultimo.competencia]} altura={190} />
+        <GraficoMeses
+          meses={meses.slice(-6)}
+          destacados={[ultimo.competencia]}
+          altura={190}
+        />
       </Box>
       <Divider />
       <Stack divider={<Divider />}>
         {recentes.map((m, i) => {
           const mesAnterior = recentes[i + 1];
           const fracao =
-            mesAnterior && mesAnterior.total !== 0 ? (m.total - mesAnterior.total) / Math.abs(mesAnterior.total) : null;
+            mesAnterior && mesAnterior.total !== 0
+              ? (m.total - mesAnterior.total) / Math.abs(mesAnterior.total)
+              : null;
           return (
             <Box
               key={m.competencia}
-              sx={{ px: { xs: 2, sm: 3 }, py: 1.4, display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 }, flexWrap: 'wrap' }}
+              sx={{
+                px: { xs: 2, sm: 3 },
+                py: 1.4,
+                display: 'flex',
+                alignItems: 'center',
+                gap: { xs: 1, sm: 2 },
+                flexWrap: 'wrap',
+              }}
             >
-              <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>{tituloDoMes(m.competencia)}</Typography>
+              <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
+                {tituloDoMes(m.competencia)}
+              </Typography>
               <Box sx={{ width: 74, display: 'flex', justifyContent: 'flex-end' }}>
                 {fracao !== null && fracao !== 0 && <MudancaNaLinha fracao={fracao} />}
               </Box>
-              <Typography sx={{ ...dinheiro, fontSize: 15, minWidth: 108, textAlign: 'right' }}>{formatarBrl(m.total)}</Typography>
-              <Button size="small" variant="outlined" disabled={abrindo !== null} onClick={() => onAbrir(m.competencia)}>
+              <Typography
+                sx={{ ...dinheiro, fontSize: 15, minWidth: 108, textAlign: 'right' }}
+              >
+                {formatarBrl(m.total)}
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={abrindo !== null}
+                onClick={(event) => onAbrir(m.competencia, event.currentTarget)}
+              >
                 {abrindo === m.competencia ? 'Abrindo…' : 'Abrir'}
               </Button>
             </Box>
@@ -431,7 +540,11 @@ function MudancaNaLinha({ fracao }: { fracao: number }) {
         color: subiu ? SUBIU : 'secondary.main',
       }}
     >
-      {subiu ? <ArrowUpwardIcon sx={{ fontSize: 14 }} /> : <ArrowDownwardIcon sx={{ fontSize: 14 }} />}
+      {subiu ? (
+        <ArrowUpwardIcon sx={{ fontSize: 14 }} />
+      ) : (
+        <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+      )}
       <Box component="span" sx={visualmenteOculto}>
         {subiu ? 'Subiu' : 'Caiu'}
       </Box>
@@ -442,11 +555,19 @@ function MudancaNaLinha({ fracao }: { fracao: number }) {
 
 // --- Despesas fixas -------------------------------------------------------------
 
-function CartaoFixas({ ativas, onGerenciar }: { ativas: DespesaFixa[]; onGerenciar: () => void }) {
+function CartaoFixas({
+  ativas,
+  onGerenciar,
+}: {
+  ativas: DespesaFixa[];
+  onGerenciar: () => void;
+}) {
   return (
     <Paper sx={{ p: { xs: 2, sm: 3 } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-        <Typography sx={{ fontWeight: 650, fontSize: 17, flex: 1 }}>Despesas fixas</Typography>
+        <Typography sx={{ fontWeight: 650, fontSize: 17, flex: 1 }}>
+          Despesas fixas
+        </Typography>
         <Button size="small" onClick={onGerenciar} sx={{ mr: -1 }}>
           {ativas.length === 0 ? 'Cadastrar' : 'Gerenciar'}
         </Button>
@@ -459,7 +580,16 @@ function CartaoFixas({ ativas, onGerenciar }: { ativas: DespesaFixa[]; onGerenci
         <>
           <Typography sx={{ ...dinheiro, fontSize: 22, letterSpacing: '-0.02em' }}>
             {formatarBrl(totalDasFixas(ativas))}
-            <Box component="span" sx={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 400, color: 'text.secondary', ml: 0.75 }}>
+            <Box
+              component="span"
+              sx={{
+                fontFamily: 'inherit',
+                fontSize: 13,
+                fontWeight: 400,
+                color: 'text.secondary',
+                ml: 0.75,
+              }}
+            >
               por mês
             </Box>
           </Typography>
@@ -469,7 +599,9 @@ function CartaoFixas({ ativas, onGerenciar }: { ativas: DespesaFixa[]; onGerenci
                 <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                   {f.descricao}
                 </Typography>
-                <Typography sx={{ ...dinheiro, fontSize: 13, fontWeight: 500 }}>{formatarBrl(f.valor)}</Typography>
+                <Typography sx={{ ...dinheiro, fontSize: 13, fontWeight: 500 }}>
+                  {formatarBrl(f.valor)}
+                </Typography>
               </Box>
             ))}
             {ativas.length > 4 && (
@@ -501,9 +633,21 @@ function PrimeirosPassos({
 
   return (
     <Paper sx={{ overflow: 'hidden' }}>
-      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, display: 'flex', alignItems: 'baseline', gap: 2 }}>
-        <Typography sx={{ fontWeight: 650, fontSize: 17, flex: 1 }}>{compacto ? 'Para fazer' : 'Primeiros passos'}</Typography>
-        <Typography sx={{ ...dinheiro, fontSize: 13, fontWeight: 500, color: 'text.secondary' }}>
+      <Box
+        sx={{
+          px: { xs: 2, sm: 3 },
+          py: 2,
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: 2,
+        }}
+      >
+        <Typography sx={{ fontWeight: 650, fontSize: 17, flex: 1 }}>
+          {compacto ? 'Para fazer' : 'Primeiros passos'}
+        </Typography>
+        <Typography
+          sx={{ ...dinheiro, fontSize: 13, fontWeight: 500, color: 'text.secondary' }}
+        >
           {concluidos} de {passos.length}
         </Typography>
       </Box>
@@ -519,7 +663,17 @@ function PrimeirosPassos({
       </Box>
       <Stack divider={<Divider />}>
         {lista.map((p) => (
-          <Box key={p.titulo} sx={{ px: { xs: 2, sm: 3 }, py: 1.75, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          <Box
+            key={p.titulo}
+            sx={{
+              px: { xs: 2, sm: 3 },
+              py: 1.75,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 2,
+              flexWrap: 'wrap',
+            }}
+          >
             <Box
               aria-hidden
               sx={{
@@ -554,7 +708,11 @@ function PrimeirosPassos({
               )}
             </Box>
             {!p.feito && p.acao && (
-              <Button size="small" variant="outlined" onClick={() => onNavegar(p.acao!.ir)}>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => onNavegar(p.acao!.ir)}
+              >
                 {p.acao.rotulo}
               </Button>
             )}

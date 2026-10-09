@@ -45,7 +45,7 @@ export function TelaHistorico({
   onComparar,
 }: {
   /** Carrega o mês escolhido e leva para a tela de relatório. */
-  onAbrir: (competencia: string) => Promise<void>;
+  onAbrir: (competencia: string, origem?: HTMLElement) => Promise<void>;
   onComparar: () => void;
 }) {
   const { data: sessao, isPending } = useSession();
@@ -59,7 +59,9 @@ export function TelaHistorico({
   const [aviso, setAviso] = useState('');
   // Mês cujo resumo em texto está sendo gerado e o último erro dessa geração.
   const [gerandoResumo, setGerandoResumo] = useState<string | null>(null);
-  const [erroResumo, setErroResumo] = useState<{ mes: string; mensagem: string } | null>(null);
+  const [erroResumo, setErroResumo] = useState<{ mes: string; mensagem: string } | null>(
+    null
+  );
   // Meses com o resumo aberto.
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
   // O total do mês inclui as despesas fixas, como no relatório e na comparação.
@@ -94,11 +96,11 @@ export function TelaHistorico({
     };
   }, [sessao, versao]);
 
-  async function abrir(competencia: string) {
+  async function abrir(competencia: string, origem: HTMLElement) {
     setAbrindo(competencia);
     setErroAcao('');
     try {
-      await onAbrir(competencia);
+      await onAbrir(competencia, origem);
     } catch {
       setErroAcao('Não foi possível abrir esse mês agora.');
       setAbrindo(null);
@@ -291,7 +293,9 @@ export function TelaHistorico({
                       <Button
                         variant="outlined"
                         disabled={abrindo !== null}
-                        onClick={() => void abrir(f.competencia)}
+                        onClick={(event) =>
+                          void abrir(f.competencia, event.currentTarget)
+                        }
                       >
                         {abrindo === f.competencia ? 'Abrindo…' : 'Abrir'}
                       </Button>
@@ -314,7 +318,9 @@ export function TelaHistorico({
                         <BlocoDoResumo
                           texto={f.resumo}
                           gerando={gerandoResumo === f.competencia}
-                          erro={erroResumo?.mes === f.competencia ? erroResumo.mensagem : ''}
+                          erro={
+                            erroResumo?.mes === f.competencia ? erroResumo.mensagem : ''
+                          }
                           onGerar={() => void gerarResumo(f.competencia)}
                         />
                       </Box>

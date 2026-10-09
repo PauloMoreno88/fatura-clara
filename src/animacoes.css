@@ -1,6 +1,6 @@
 /*
- * Animações do Spybank. Poucas e com propósito: mostrar o que mudou ou
- * o que acabou de ficar pronto, nunca decorar. Quem pede "reduzir movimento"
+ * Animações do Spybank: abertura de telas e confirmação das ações.
+ * Quem pede "reduzir movimento"
  * no sistema operacional não vê nenhuma (regra no fim do arquivo).
  */
 
@@ -13,33 +13,440 @@
 }
 
 @keyframes fc-varrer {
-  from { --fc-p: 0; }
-  to { --fc-p: 1; }
+  from {
+    --fc-p: 0;
+  }
+  to {
+    --fc-p: 1;
+  }
 }
 
 /* Barra que nasce da esquerda. */
 @keyframes fc-crescer {
-  from { transform: scaleX(0); }
+  from {
+    transform: scaleX(0);
+  }
 }
 
 /* Barra vertical que sobe do chão. */
 @keyframes fc-subir {
-  from { transform: scaleY(0); }
+  from {
+    transform: scaleY(0);
+  }
 }
 
 /* Confirmação que surge (salvo, pronto). */
 @keyframes fc-surgir {
-  from { opacity: 0; transform: scale(0.85); }
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
 }
 
 /* Esqueleto "respirando" enquanto algo ainda é lido. */
 @keyframes fc-respirar {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 0.9; }
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.transicao-mes {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #085a59;
+  color: #fff;
+  outline: none;
+  clip-path: circle(var(--abertura-raio) at var(--abertura-x) var(--abertura-y));
+  animation: mes-cobrir 650ms cubic-bezier(0.65, 0, 0.2, 1) both;
+}
+.transicao-mes--aguardando {
+  animation: none;
+  clip-path: none;
+}
+.transicao-mes--revelando {
+  clip-path: none;
+  pointer-events: none;
+  animation: mes-revelar 500ms cubic-bezier(0.65, 0, 0.2, 1) both;
+}
+.transicao-mes__halo {
+  position: absolute;
+  width: min(90vw, 850px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #43b7ae55, transparent 68%);
+  box-shadow:
+    0 0 0 1px #ffffff08,
+    0 0 0 80px #ffffff04,
+    0 0 0 160px #ffffff03;
+}
+.transicao-mes__conteudo {
+  position: relative;
+  text-align: center;
+  padding: 32px 24px;
+  width: min(100%, 640px);
+  box-sizing: border-box;
+  animation: mes-conteudo 650ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.transicao-mes__extrato {
+  width: 112px;
+  height: 146px;
+  padding: 20px;
+  box-sizing: border-box;
+  margin: 0 auto 36px;
+  border-radius: 12px 12px 5px 5px;
+  background: #f6f7f7;
+  box-shadow: 0 18px 60px #002a2a40;
+  transform: rotate(-7deg);
+}
+.transicao-mes__selo {
+  color: #0a6e6c;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: left;
+  line-height: 1;
+}
+.transicao-mes__linha {
+  height: 3px;
+  background: #dde3e5;
+  border-radius: 2px;
+  margin-top: 10px;
+}
+.transicao-mes__linha--curta {
+  width: 60%;
+  margin-top: 5px;
+}
+.transicao-mes__grafico {
+  display: flex;
+  align-items: end;
+  gap: 5px;
+  height: 42px;
+  margin-top: 9px;
+}
+.transicao-mes__grafico span {
+  flex: 1;
+  background: #0a6e6c;
+  border-radius: 3px 3px 0 0;
+  transform-origin: bottom;
+  animation: fc-subir 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.transicao-mes__grafico span:nth-child(even) {
+  background: #7abeb6;
+}
+.transicao-mes__rodape {
+  margin-top: 9px;
+  border-top: 1px dashed #a8cbc9;
+}
+.transicao-mes__rotulo {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #b7ded9;
+  margin: 0 0 12px;
+}
+.transicao-mes h2 {
+  font-size: clamp(30px, 5vw, 56px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin: 0;
+  text-wrap: balance;
+}
+.transicao-mes__status {
+  font-size: 15px;
+  color: #d2e9e5;
+  margin: 16px 0 24px;
+}
+.transicao-mes__trilho {
+  width: 100px;
+  height: 3px;
+  margin: auto;
+  background: #ffffff20;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.transicao-mes__trilho span {
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: #a8e1cc;
+  border-radius: inherit;
+  animation: mes-esperar 1200ms ease-in-out infinite;
+}
+@keyframes mes-cobrir {
+  from {
+    clip-path: circle(0px at var(--abertura-x) var(--abertura-y));
+  }
+}
+@keyframes mes-conteudo {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+}
+@keyframes mes-revelar {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes mes-esperar {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(330%);
+  }
+}
+@media (max-width: 600px) {
+  .transicao-mes__extrato {
+    margin-bottom: 28px;
+  }
+  .transicao-mes__halo {
+    width: 110vw;
+  }
+}
+/* Dois extratos se encontram para formar a comparação. */
+.transicao-mes--comparacao {
+  background: #26303a;
+  animation-name: comparacao-cobrir;
+}
+.transicao-mes--comparacao.transicao-mes--aguardando {
+  animation: none;
+}
+.transicao-mes--comparacao.transicao-mes--revelando {
+  animation-name: mes-revelar;
+}
+.transicao-mes__par {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 32px;
+  margin: 0 auto 36px;
+}
+.transicao-mes__cartao {
+  flex: 1;
+  max-width: 200px;
+  min-width: 0;
+  padding: 22px 20px;
+  border-radius: 14px;
+  text-align: left;
+  background: #f6f7f7;
+  color: #26303a;
+  box-shadow: 0 16px 50px #00000026;
+  animation: comparacao-esquerda 650ms 100ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.transicao-mes__cartao--1 {
+  background: #e1f0ef;
+  animation-name: comparacao-direita;
+}
+.transicao-mes__cartao-rotulo {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: #566470;
+  margin-bottom: 10px;
+}
+.transicao-mes__cartao strong {
+  display: block;
+  font-size: clamp(15px, 2.5vw, 20px);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.transicao-mes__minibarras {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  height: 42px;
+  margin-top: 18px;
+}
+.transicao-mes__minibarras span {
+  flex: 1;
+  height: 45%;
+  background: #a8cbc9;
+  border-radius: 3px 3px 0 0;
+}
+.transicao-mes__minibarras span:nth-child(2) {
+  height: 85%;
+}
+.transicao-mes__minibarras span:nth-child(3) {
+  height: 65%;
+}
+.transicao-mes__minibarras span:nth-child(4) {
+  height: 100%;
+}
+.transicao-mes__cartao--1 .transicao-mes__minibarras span {
+  background: #0a6e6c;
+}
+.transicao-mes__cartao--1 .transicao-mes__minibarras span:nth-child(2) {
+  height: 60%;
+}
+.transicao-mes__conexao {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 28px;
+  color: #a8e1cc;
+}
+@keyframes comparacao-cobrir {
+  from {
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes comparacao-esquerda {
+  from {
+    opacity: 0;
+    transform: translateX(-110px) rotate(-12deg);
+  }
+}
+@keyframes comparacao-direita {
+  from {
+    opacity: 0;
+    transform: translateX(110px) rotate(12deg);
+  }
+}
+
+/* O extrato termina a análise com um selo de pronto. */
+.transicao-mes--analise .transicao-mes__extrato {
+  position: relative;
+  transform: rotate(0);
+}
+.transicao-mes__pronto {
+  position: absolute;
+  right: -16px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #a8e1cc;
+  color: #085a59;
+  font-size: 26px;
+  box-shadow: 0 0 0 5px #085a59;
+  animation: selo-confirmar 450ms 250ms cubic-bezier(0.2, 0.8, 0.2, 1.15) both;
+}
+
+/* A confirmação só aparece depois de a API confirmar o salvamento. */
+.confirmacao-salvo {
+  align-items: center;
+  animation: mes-conteudo 350ms ease both;
+}
+.confirmacao-salvo .MuiAlert-icon {
+  align-self: center;
+  opacity: 1;
+}
+.confirmacao-salvo__extrato {
+  display: block;
+  position: relative;
+  width: 36px;
+  height: 44px;
+  margin: 4px 12px 4px 2px;
+  border: 1px solid #9acfb5;
+  border-radius: 5px;
+  background: #fff;
+  transform: rotate(-6deg);
+}
+.confirmacao-salvo__linhas {
+  position: absolute;
+  inset: 10px 7px;
+  background: repeating-linear-gradient(to bottom, #c6dfd1 0 2px, transparent 2px 7px);
+}
+.confirmacao-salvo__selo {
+  position: absolute;
+  right: -12px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2e7d57;
+  color: #fff;
+  box-shadow: 0 0 0 3px #edf7ed;
+  animation: selo-confirmar 400ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1.15) both;
+}
+.confirmacao-salvo__selo path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: selo-tracar 350ms 350ms ease both;
+}
+@keyframes selo-confirmar {
+  from {
+    opacity: 0;
+    transform: scale(1.7) rotate(18deg);
+  }
+}
+@keyframes selo-tracar {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+@media (max-width: 600px) {
+  .transicao-mes__par {
+    gap: 26px;
+    margin-bottom: 28px;
+  }
+  .transicao-mes__cartao {
+    padding: 18px 12px;
+  }
+  .transicao-mes__conexao {
+    font-size: 22px;
+  }
+  .transicao-mes--comparacao h2,
+  .transicao-mes--analise h2 {
+    font-size: 32px;
+  }
+}
+@media (max-height: 500px) {
+  .transicao-mes__conteudo {
+    padding-block: 16px;
+  }
+  .transicao-mes__extrato {
+    width: 84px;
+    height: 116px;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .transicao-mes__par {
+    margin-bottom: 16px;
+  }
+  .transicao-mes__cartao {
+    padding: 12px;
+  }
+  .transicao-mes__minibarras {
+    height: 24px;
+    margin-top: 10px;
+  }
+  .transicao-mes h2 {
+    font-size: 30px;
+  }
+  .transicao-mes__status {
+    margin-block: 10px 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  .transicao-mes {
+    clip-path: none;
+  }
+  .transicao-mes--revelando {
+    opacity: 0;
+  }
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.001ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
