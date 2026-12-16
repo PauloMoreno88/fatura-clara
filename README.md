@@ -1,194 +1,108 @@
-# Spybank
+<p align="center">
+  <img src="public/og.png" width="600" alt="Spybank">
+</p>
 
-> Descubra para onde vai seu dinheiro em segundos, sem conectar seu banco e sem precisar de conta.
+<p align="center">
+  <b>Find out where your credit card money goes, in seconds.</b><br>
+  No bank connection, no account required.
+</p>
 
-A pessoa sobe o PDF da fatura do cartão e recebe um relatório visual mostrando para onde
-o dinheiro foi: principais categorias, listagem ordenada e parcelamentos em aberto.
-Dá para exportar em PDF e Excel.
-
-A especificação completa do produto está em [`skill.md`](./skill.md) — é a fonte única de
-verdade. Leia antes de mexer no código.
-
----
-
-## Princípios inegociáveis
-
-1. **Analisar não exige conta** — o login (Google) é opcional e só serve para quem quer histórico.
-2. **Persistência só sob pedido** — nada é gravado a menos que a pessoa entre e clique em "Salvar". Nunca guardamos o PDF/CSV, só as transações já sem PII.
-3. **Sem logs de conteúdo** — o texto da fatura nunca é registrado.
-4. **Extração no cliente** — o PDF bruto não sai do navegador da pessoa.
-5. **Responsivo de verdade** — celular, tablet e notebook.
+<p align="center">
+  <a href="https://spybank.pages.dev">spybank.pages.dev</a>
+</p>
 
 ---
+
+Upload the PDF of your credit card statement and get a visual report: spending by category, every transaction sorted, and the installments still running. Export it to PDF or Excel. Sign in with Google only if you want to keep history and plan ahead.
+
+> Spybank is a working name. The repository was created as _Fatura Clara_ ("clear statement" in Portuguese).
+
+## Features
+
+**Without an account**
+
+- Reads statements from **Nubank, Itaú, C6 Bank and Mercado Pago** (PDF, plus CSV for Nubank and C6)
+- Categorizes every transaction into 12 categories, including messy descriptions such as `MP *MERCADOLIVRE` or `EC *IFOOD`
+- Detects installments (`03/10`) and separates them from one-off purchases
+- Report with donut and bar charts, per-bank breakdown and editable categories
+- Export to PDF (print stylesheet) and Excel
+
+**With a Google account (optional)**
+
+- Saved history of statements and month-over-month and year-over-year comparison
+- Fixed expenses and monthly payment tracking
+- Budget per category, with alerts and the average of the previous 3 months
+- Annual view, monthly summary and a forward view of upcoming installments
+- Split a charge with someone and track what they paid back
+- Export all your data or delete your account at any time (LGPD)
+
+## Privacy by design
+
+- **The PDF never leaves the browser.** Text is extracted locally with pdf.js.
+- **Personal data is stripped on the client** (cardholder name, card number, CPF) before anything is sent.
+- **Only unknown merchants reach the AI.** A built-in dictionary of common Brazilian stores categorizes the rest locally, which also cuts cost.
+- **Nothing is stored unless you sign in and click Save**, and even then only the cleaned transactions, never the file.
+- **No content logs.** The statement text is never logged.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser] -->|pdf.js| X[Text extraction<br/>+ PII removal]
+    X --> M[Merchant dictionary]
+    M -->|unknown merchants only<br/>+ Turnstile token| F[Cloudflare Pages Function]
+    F -->|responseSchema| G[Gemini Flash-Lite]
+    G --> F
+    F -->|JSON validated with Zod| U
+    U -.->|optional, signed in| A[Better Auth<br/>Google login]
+    A -.-> D[(Cloudflare D1)]
+```
+
+## Security
+
+AI endpoints are an easy target for cost abuse and prompt injection, so security is a first-class requirement here:
+
+- **Cost:** Cloudflare Turnstile verified on the server, input caps (characters and number of transactions) and an output token cap on every model call
+- **Prompt injection:** the model can only answer in the format set by `responseSchema`, and the result is validated with Zod before rendering
+- **XSS:** no `dangerouslySetInnerHTML` with statement data or model output
+- **Excel formula injection:** cells starting with `=`, `+`, `-` or `@` are neutralized on export
+- **Endpoint:** CORS locked to the site's origin, the API key only on the server, strict security headers
+
+Details in [`SECURITY.md`](SECURITY.md).
 
 ## Stack
 
-| Camada    | Escolha                                                      |
-| --------- | ------------------------------------------------------------ |
-| Build     | Vite + React + TypeScript                                    |
-| UI        | Material UI (MUI) + Emotion                                  |
-| Gráficos  | Recharts _(a partir da Fase 4)_                              |
-| PDF       | `pdfjs-dist`, no navegador _(Fase 2)_                        |
-| Excel     | `xlsx` (SheetJS), no navegador _(Fase 6 — ver nota abaixo)_  |
-| Backend   | Cloudflare Pages Function _(Fase 3)_                         |
-| LLM       | Google Gemini 2.5 Flash-Lite com `responseSchema` _(Fase 3)_ |
-| Qualidade | oxlint + Prettier                                            |
+| Layer         | Choice                                                         |
+| ------------- | -------------------------------------------------------------- |
+| Front end     | React 19, TypeScript, Vite, Material UI                        |
+| PDF and Excel | pdf.js and SheetJS, both in the browser                        |
+| Back end      | Cloudflare Pages Functions                                     |
+| Database      | Cloudflare D1 (SQLite), 11 SQL migrations                      |
+| Auth          | Better Auth with Google sign-in                                |
+| AI            | Google Gemini Flash-Lite with structured output                |
+| Validation    | Zod                                                            |
+| Quality       | Node test runner (31 test files), oxlint, Prettier, TypeScript |
 
-Nenhuma dependência é instalada sem aprovação prévia.
+## Running locally
 
-### Exportação (Fase 6)
-
-- **PDF:** a própria página impressa via `window.print()`, com CSS de impressão em
-  `src/print.css` — expande os acordeões fechados, preserva as cores de destaque e evita
-  cortes entre páginas. Não há biblioteca de PDF.
-- **Excel:** gerado com SheetJS no navegador (`src/lib/exportarExcel.ts`). Colunas:
-  descrição, categoria, valor, data, parcela. Toda célula de texto passa por
-  `sanitizarCelula`, que prefixa com apóstrofo qualquer valor começando com `=`, `+`,
-  `-`, `@`, tab ou CR — neutraliza injeção de fórmula (seção 11). O SheetJS é carregado
-  sob demanda (só no clique de exportar), então não pesa no chunk do relatório.
-
-> **Nota de segurança — SheetJS via CDN, não npm.** O `xlsx` publicado no npm está parado
-> na `0.18.5`, com duas CVEs de severidade alta (prototype pollution e ReDoS, ambas de
-> _parsing_). O SheetJS distribui as versões corrigidas apenas pelo próprio CDN. Por isso
-> a instalação é:
->
-> ```bash
-> npm i https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
-> ```
->
-> Só geramos planilhas (nunca lemos arquivos com o SheetJS), então as CVEs de parsing não
-> nos afetariam mesmo na versão antiga — mas a versão mantida evita alarme de auditoria e
-> mantém o `npm audit` limpo. Na mesma passada, `pdfjs-dist` foi atualizado para `6.2.108`
-> (corrige GHSA-hq66-cqwq-w95j — execução de JS ao abrir PDF malicioso), relevante porque
-> abrimos PDFs de terceiros.
-
----
-
-## Rodando localmente
+Requirements: Node.js 22+.
 
 ```bash
 npm install
-npm run dev
+cp .env.example .env
+npm run dev                 # http://localhost:5173
 ```
 
-Outros comandos:
+Server secrets (`GEMINI_API_KEY`, `TURNSTILE_SECRET_KEY`, Google OAuth) go in `.dev.vars`, which is ignored by Git. See [`.env.example`](.env.example).
 
 ```bash
-npm test              # testes do pipeline de extração
-npm run build         # typecheck + build de produção
-npm run typecheck     # só o TypeScript
-npm run lint          # oxlint
-npm run format        # Prettier em tudo
+npm run verificar           # typecheck + lint + tests + build
+npm test
 ```
 
-### Testes
+## Documentation
 
-Rodam no test runner embutido do Node — sem framework, sem dependência nova.
-Ficam em `testes/`, escritos em `.mjs` e importando direto os módulos `.ts` de `src/lib`.
-
-`testes/resolver.mjs` é o que torna isso possível: ele completa as extensões que o
-código omite (estilo bundler), redireciona `pdfjs-dist` para o build `legacy` (o padrão
-exige APIs de DOM) e resolve os imports `?url` do Vite.
-
-`testes/fixtures/gerar-fatura-sintetica.mjs` escreve um PDF à mão, com data, descrição e
-valor em colunas separadas. É esse layout que exercita a remontagem de linhas do pdf.js —
-a parte mais frágil da extração. Regenerar o PDF: `node testes/fixtures/gerar-fatura-sintetica.mjs`.
-
----
-
-## Variáveis de ambiente
-
-Copie `.env.example` para `.env` e preencha o que for do cliente.
-
-- **Cliente (público, prefixo `VITE_`):** `VITE_TURNSTILE_SITE_KEY`
-- **Servidor (só no Cloudflare / `.dev.vars`):** `GEMINI_API_KEY`,
-  `TURNSTILE_SECRET_KEY`, `ALLOWED_ORIGIN`, `MAX_TRANSACOES`, `MAX_CHARS_ENTRADA`
-
-A chave do Gemini vive **somente** no servidor. Nunca no bundle do cliente.
-
----
-
-## Estrutura de pastas
-
-```
-src/
-  components/   componentes reutilizáveis
-  pages/        telas (inicial, processando, relatório, erro, privacidade)
-  lib/          lógica pura: PDF, parsing, exportação, dicionário de lojas
-  theme/        tema MUI
-  types/        modelos de dados (nada é persistido)
-  constants.ts  marca e limites do produto
-functions/      Cloudflare Pages Functions — o endpoint (Fase 3)
-```
-
-## O endpoint
-
-`POST /api/categorizar` — Cloudflare Pages Function em `functions/api/categorizar.ts`.
-
-```jsonc
-// pedido — o token do Turnstile é obrigatório (verificado antes de gastar)
-{ "descricoes": ["IFOOD *IFOOD", "MP *MERCADOLIVRE"], "turnstileToken": "..." }
-
-// resposta — mesma ordem, mesma quantidade
-{ "categorias": ["Alimentação", "Compras/Varejo"] }
-```
-
-**Só descrições trafegam.** Valores, datas e parcelas nunca saem do navegador: para
-classificar "IFOOD \*IFOOD" não é preciso saber que foram R$ 45,90. Menos dado exposto e
-menos token gasto.
-
-**Pré-filtro por dicionário (Fase 9).** Antes de chamar o endpoint, `src/lib/merchants.ts`
-categoriza no cliente as lojas brasileiras conhecidas (marca normalizada, casada por
-inclusão). Só as descrições que ele não reconhece vão ao LLM — e se todas forem
-conhecidas, não há chamada ao endpoint nem verificação do Turnstile. É código versionado,
-mantido à mão; as correções do usuário na tela não o realimentam.
-
-Erros vêm como `{ "erro": "codigo" }`: `metodo-nao-permitido` (405),
-`origem-nao-permitida` / `turnstile-invalido` (403), `json-invalido` / `entrada-vazia`
-(400), `entrada-grande-demais` (413), `config-ausente` (500), `llm-indisponivel` (502).
-
-A postura de segurança completa (Turnstile, rate limit, teto de gasto, o que configurar
-no deploy) está em [`SECURITY.md`](./SECURITY.md). O passo a passo de deploy no Cloudflare
-Pages, com o teste de fumaça, está em [`DEPLOY.md`](./DEPLOY.md).
-
-A lógica pura (validação, montagem do pedido, reconciliação da resposta) fica em
-`functions/_categorizacao.ts` — o prefixo `_` faz o Pages ignorar o arquivo como rota, e
-permite testá-la sem subir servidor.
-
-### Rodando o endpoint localmente
-
-```bash
-npm run build
-npx wrangler pages dev dist --port 8788
-```
-
-Os segredos locais vêm de `.dev.vars` (gitignorado). Sem uma `GEMINI_API_KEY` de verdade
-o endpoint responde `502 llm-indisponivel` — todo o resto do contrato funciona.
-
-### Vendo o relatório sem chave do Gemini (desenvolvimento)
-
-Sem uma `GEMINI_API_KEY`, a categorização não roda. Dois atalhos, ambos só em `dev`:
-
-- **`VITE_MOCK_LLM=1 npm run dev`** — troca a chamada ao endpoint por uma heurística de
-  palavras-chave local (`src/lib/mockLlm.ts`). Deixa o fluxo completo
-  upload → processando → relatório funcionar. **Não é o categorizador do produto** — é
-  mock; o de verdade é o Gemini, no Worker.
-- **Botão "carregar relatório de exemplo"** na barra de desenvolvimento (canto superior
-  direito) — pula direto para a tela de relatório com dados de exemplo, útil para iterar
-  no visual sem subir PDF.
-
-Ambos saem do bundle de produção (`import.meta.env.DEV`).
-
-## Navegação
-
-O fluxo principal (upload → processando → relatório → erro) é uma **máquina de estados**
-em `src/App.tsx`, não navegação por URL. Como nada é persistido, um endereço tipo
-`/relatorio` seria uma promessa falsa: recarregar a página não teria como trazer os dados
-de volta.
-
-A única exceção é a página de privacidade, que é conteúdo estático e precisa ser
-indexável. Ela tem URL própria (`/privacidade.html`) como uma segunda entrada do Vite —
-ver `build.rollupOptions.input` no `vite.config.ts`.
-
-Em desenvolvimento, um seletor no canto superior direito permite pular entre as telas.
-Ele só é montado quando `import.meta.env.DEV` é verdadeiro, então não vai para produção.
+- [`skill.md`](skill.md): full product specification (in Portuguese)
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): development notes (in Portuguese)
+- [`SECURITY.md`](SECURITY.md): security posture and spending caps
+- [`DEPLOY.md`](DEPLOY.md): deploying to Cloudflare Pages
